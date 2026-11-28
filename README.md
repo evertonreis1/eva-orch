@@ -1,6 +1,12 @@
 # eva-orch
 
-Orquestrador de agentes de IA multi-provedor em Python (pacote `eva-orch`). Planeja objetivos em grafos de tarefas paralelas (DAG), delega cada etapa a agentes especializados, rastreia uso e cotas por janela em SQLite, alterna dinamicamente entre provedores oficiais e modelos locais com failover transparente, e expõe o estado operacional em um painel web local em tempo real.
+Orquestrador de agentes de IA multi-provedor em Python (pacote `eva_orch`). Planeja objetivos em grafos de tarefas paralelas (DAG), delega cada etapa a agentes especializados, rastreia uso e cotas por janela em SQLite, alterna dinamicamente entre provedores oficiais e modelos locais com failover transparente, e expõe o estado operacional em um painel web local em tempo real.
+
+## Painel web em tempo real
+
+![Painel web do eva-orch](docs/dashboard.png)
+
+Suba o painel e o proxy OpenAI-compatível com um único comando (`eva-orch up --demo`) e acesse `http://127.0.0.1:8765/`.
 
 ## Arquitetura
 

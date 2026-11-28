@@ -4,29 +4,31 @@
   <meta charset="utf-8" />
   <meta name="viewport" content="width=device-width, initial-scale=1" />
   <title>eva-orch — Painel de Orquestração Multi-Provedor</title>
-  <link rel="stylesheet" href="/static/styles.css" />
+  <link rel="stylesheet" href="/static/styles.css?v=2" />
 </head>
 <body>
   <header class="topbar">
     <div class="brand">
+      <div class="logo-mark">EO</div>
       <h1>eva-orch</h1>
-      <span id="live-pill" class="pill ok">SSE Conectado</span>
-      <span id="strategy-pill" class="pill">estratégia: ...</span>
+      <span id="live-pill" class="pill ok"><span class="dot"></span>SSE Conectado</span>
+      <span id="strategy-pill" class="pill mono">estrategia: ...</span>
     </div>
     <div class="top-actions">
-      <button id="btn-refresh" class="btn">Atualizar</button>
-      <button id="btn-theme" class="btn">Tema Claro/Escuro</button>
+      <button id="btn-reconcile" class="btn sm">Reconciliar Cotas</button>
+      <button id="btn-refresh" class="btn sm">Atualizar</button>
+      <button id="btn-theme" class="btn sm">Alternar Tema</button>
     </div>
   </header>
 
-  <div id="stale-banner" class="notice hidden" style="margin:.6rem 1.4rem 0;border-left-color:var(--err);">
-    ⚠️ <strong>DADOS DESATUALIZADOS</strong> — Conexão em tempo real com o servidor perdida. Tentando reconectar...
+  <div id="stale-banner" class="notice hidden" style="margin:.75rem 1.6rem 0;border-left-color:var(--err);">
+    <strong>DADOS DESATUALIZADOS</strong> — Conexão em tempo real com o servidor perdida. Tentando reconectar...
   </div>
 
   <nav class="tabs" id="tabs">
     <button class="tab active" data-tab="overview">1. Visão Geral</button>
     <button class="tab" data-tab="free">2. Camada Gratuita</button>
-    <button class="tab" data-tab="agents">3. Agentes</button>
+    <button class="tab" data-tab="agents">3. Agentes & Stream</button>
     <button class="tab" data-tab="timeline">4. Linha do Tempo</button>
     <button class="tab" data-tab="runs">5. Execução & DAG</button>
     <button class="tab" data-tab="costs">6. Custos & Consumo</button>
@@ -37,12 +39,13 @@
 
   <main class="container">
     <section id="tab-overview" class="panel active">
+      <div id="kpi-strip" class="kpi-grid"></div>
       <div class="section-head">
         <h2>Provedores, Cotas e Saúde</h2>
         <div class="quick-run">
-          <input id="quick-objective" type="text" placeholder="Digite um objetivo para executar ou simular..." />
-          <button id="btn-dry-run" class="btn">Simular (Dry-Run)</button>
-          <button id="btn-run" class="btn primary">Executar</button>
+          <input id="quick-objective" type="text" placeholder="Digite um objetivo para simular ou executar com os agentes..." />
+          <button id="btn-dry-run" class="btn sm">Simular (Dry-Run)</button>
+          <button id="btn-run" class="btn sm primary">Executar</button>
         </div>
       </div>
       <div id="quick-run-result" class="notice hidden"></div>
@@ -51,14 +54,14 @@
 
     <section id="tab-free" class="panel">
       <h2>Camada Gratuita & Cadeia de Fallback</h2>
-      <div id="free-summary" class="grid"></div>
+      <div id="free-summary" class="kpi-grid"></div>
       <h3>Ordem da Cadeia de Fallback Gratuita</h3>
       <div id="free-chain" class="list"></div>
     </section>
 
     <section id="tab-agents" class="panel">
       <h2>Agentes em Tempo Real & Decisões do Agendador</h2>
-      <div id="active-tasks" class="card-list"></div>
+      <div id="active-tasks" class="list"></div>
       <h3>Saída em Tempo Real (Stream SSE)</h3>
       <pre id="live-stream" class="code" style="min-height:80px;max-height:220px;">(aguardando tokens em streaming...)</pre>
       <h3>Agentes Configurados</h3>
@@ -70,7 +73,7 @@
     <section id="tab-timeline" class="panel">
       <div class="section-head">
         <h2>Linha do Tempo de Rodízio e Failovers</h2>
-        <label>Zoom: <input id="timeline-zoom" type="range" min="1" max="5" value="2" /></label>
+        <label class="muted">Zoom: <input id="timeline-zoom" type="range" min="1" max="5" value="2" /></label>
       </div>
       <div id="timeline-bar" class="timeline-bar"></div>
       <div id="timeline-log" class="list"></div>
@@ -79,22 +82,22 @@
     <section id="tab-runs" class="panel">
       <h2>Execuções, Grafo (DAG) e Exportação de Relatório</h2>
       <div id="runs-list" class="list"></div>
-      <div id="run-detail" class="card hidden"></div>
+      <div id="run-detail" class="card hidden" style="margin-top:1rem;"></div>
     </section>
 
     <section id="tab-costs" class="panel">
       <h2>Custos e Consumo por Provedor e Agente</h2>
       <p class="muted">Todos os custos carregam selo de confiança (valores não verificados na documentação oficial são estimativas).</p>
       <div class="grid two-col">
-        <div class="card"><h3>Por Provedor</h3><div id="chart-providers"></div></div>
-        <div class="card"><h3>Por Agente</h3><div id="chart-agents"></div></div>
+        <div class="card"><h3 style="margin-top:0;">Por Provedor</h3><div id="chart-providers"></div></div>
+        <div class="card"><h3 style="margin-top:0;">Por Agente</h3><div id="chart-agents"></div></div>
       </div>
     </section>
 
     <section id="tab-config" class="panel">
       <h2>Configuração com Pré-visualização (Modo Sombra)</h2>
       <div class="card form-card">
-        <label>Estratégia do Agendador:
+        <label>Estratégia do Agendador
           <select id="cfg-strategy">
             <option value="aproveitar-cota">aproveitar-cota (use-it-or-lose-it)</option>
             <option value="somente-gratuito">somente-gratuito (custo zero)</option>
@@ -107,7 +110,7 @@
             <option value="fixo">fixo</option>
           </select>
         </label>
-        <label>Modo de Aprovação (Humano no Circuito):
+        <label>Modo de Aprovação (Humano no Circuito)
           <select id="cfg-approve">
             <option value="confirmar-acoes-perigosas">confirmar-acoes-perigosas (padrão)</option>
             <option value="auto">auto</option>
@@ -143,7 +146,23 @@
     </section>
   </main>
 
+  <div id="quota-modal" class="modal-backdrop hidden">
+    <div class="modal">
+      <h2 id="quota-modal-title" style="margin-bottom:.6rem;">Editar Cota</h2>
+      <label style="display:flex;flex-direction:column;gap:.35rem;font-size:.85rem;">
+        Limite de tokens da janela principal (confiança: manual)
+        <input id="quota-modal-input" type="number" min="1000" step="1000" value="500000" />
+      </label>
+      <div class="btn-row" style="justify-content:flex-end;">
+        <button id="quota-modal-cancel" class="btn sm">Cancelar</button>
+        <button id="quota-modal-save" class="btn sm primary">Salvar</button>
+      </div>
+    </div>
+  </div>
+
+  <div id="toast-container" class="toast-container"></div>
+
   <script>window.__EVA_ORCH_TOKEN__ = "__EVA_TOKEN_PLACEHOLDER__";</script>
-  <script src="/static/app.js"></script>
+  <script src="/static/app.js?v=2"></script>
 </body>
 </html>
