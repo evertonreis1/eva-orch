@@ -229,7 +229,7 @@ def build_default_config() -> EvaOrchConfig:
                 weight=1.0,
                 models=[
                     ModelConfig(
-                        id="gemini-2.5-flash",
+                        id="gemini-3.8-flash",
                         capabilities=ModelCapabilities(
                             context_window=1_000_000,
                             supports_tools=True,
@@ -331,7 +331,7 @@ def build_free_profile_config() -> EvaOrchConfig:
                 priority=1,
                 models=[
                     ModelConfig(
-                        id="gemini-2.5-flash",
+                        id="gemini-3.8-flash",
                         capabilities=ModelCapabilities(
                             context_window=1_000_000,
                             tier=QualityTier.A,
