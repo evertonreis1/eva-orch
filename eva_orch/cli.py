@@ -10,6 +10,7 @@ import threading
 from pathlib import Path
 from typing import List, Optional
 
+from .autodiscover import auto_discover_config
 from .config import EvaOrchConfig
 from .dashboard import create_dashboard_app
 from .defaults import build_demo_config, build_free_profile_config
@@ -148,6 +149,23 @@ def main(argv: Optional[List[str]] = None) -> int:
     s_doc.add_argument("--config", default="eva-orch.json")
     s_doc.add_argument("--demo", action="store_true")
 
+    # up (zero-config: detecta chaves + Ollama e sobe proxy OpenAI + painel)
+    s_up = sub.add_parser("up", help="zero-config: detecta chaves/Ollama e sobe Proxy OpenAI (/v1) + Painel Web")
+    s_up.add_argument("--host", default="127.0.0.1")
+    s_up.add_argument("--port", type=int, default=8765)
+    s_up.add_argument("--token")
+    s_up.add_argument("--allow-paid", action="store_true", help="permite usar provedores pagos detectados")
+    s_up.add_argument("--no-ollama", action="store_true", help="nao sonda Ollama local")
+    s_up.add_argument("--demo", action="store_true", help="forca provedores falsos offline")
+
+    # proxy (sobe proxy OpenAI + painel a partir de eva-orch.json)
+    s_proxy = sub.add_parser("proxy", help="sobe o proxy local OpenAI-compativel (/v1) junto com o painel")
+    s_proxy.add_argument("--config", default="eva-orch.json")
+    s_proxy.add_argument("--host", default="127.0.0.1")
+    s_proxy.add_argument("--port", type=int, default=8765)
+    s_proxy.add_argument("--token")
+    s_proxy.add_argument("--demo", action="store_true")
+
     # dashboard
     s_dash = sub.add_parser("dashboard", help="sobe o painel web local em tempo real")
     s_dash.add_argument("--config", default="eva-orch.json")
@@ -251,12 +269,35 @@ def main(argv: Optional[List[str]] = None) -> int:
             print("\n" + "=" * 60 + "\n" + str(res.get("final", "")) + "\n" + "=" * 60)
             return 0
 
-        if a.cmd == "dashboard":
+        if a.cmd == "up":
+            import uvicorn
+
+            if a.demo:
+                cfg, notes = build_demo_config(), ["Modo DEMO offline ativado"]
+            else:
+                cfg, notes = auto_discover_config(
+                    probe_ollama=not a.no_ollama,
+                    allow_paid=a.allow_paid,
+                    fallback_demo=True,
+                )
+            orq = Orchestrator.from_model_config(cfg, verbose=False)
+            app = create_dashboard_app(orq, token=a.token)
+            print("=== eva-orch up (Proxy OpenAI + Painel em Tempo Real) ===")
+            for n in notes:
+                print(f"  - {n}")
+            print(f"Painel Web : http://{a.host}:{a.port}/")
+            print(f"OpenAI URL : http://{a.host}:{a.port}/v1")
+            print("Modelos    : eva-auto | eva-free | eva-private | eva-best | eva-cheap")
+            uvicorn.run(app, host=a.host, port=a.port, log_level="warning")
+            return 0
+
+        if a.cmd in ("dashboard", "proxy"):
             import uvicorn
 
             orq = _load_orchestrator(a.config, demo=a.demo, verbose=False)
             app = create_dashboard_app(orq, token=a.token)
-            print(f"Painel eva-orch em http://{a.host}:{a.port}/ (token configurado)")
+            print(f"Painel eva-orch em http://{a.host}:{a.port}/")
+            print(f"Proxy OpenAI em   http://{a.host}:{a.port}/v1")
             uvicorn.run(app, host=a.host, port=a.port, log_level="warning")
             return 0
 

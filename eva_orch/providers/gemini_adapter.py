@@ -119,7 +119,7 @@ class GeminiAdapter:
     def _get_client(self) -> Any:
         if self._client is None:
             try:
-                from google import genai
+                import google.genai as genai
             except ImportError as exc:
                 raise ProviderError(
                     self.name,

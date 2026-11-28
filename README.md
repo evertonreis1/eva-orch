@@ -25,6 +25,7 @@ flowchart TD
 
 ## Principais recursos
 
+- **Proxy local OpenAI-compatível (`/v1/chat/completions` e `/v1/models`) + zero-config (`eva-orch up`)**: aponte Cursor, Cline, Continue, Aider, Open WebUI ou o SDK da OpenAI para `http://127.0.0.1:8765/v1` usando modelos virtuais (`eva-auto`, `eva-free`, `eva-private`, `eva-best`, `eva-cheap`) e ganhe rodízio de cotas, failover automático e painel em tempo real sem alterar seu código.
 - **Multi-provedor por APIs oficiais**: adaptadores para Anthropic, OpenAI, Google Gemini (SDKs opcionais), Ollama local e endpoints OpenAI-compatíveis, além de `FakeProvider` scriptável para testes offline.
 - **Rastreamento de cotas e reserva atômica**: janelas configuráveis (minuto, hora, dia, semana, mês ou personalizada), reserva de segurança, reserva atômica sob concorrência, alertas em 70/85/95% e reconciliação automática via APIs oficiais de uso/cobrança (`UsageReconciler`). Todo valor exibido carrega selo de confiança (`exato`, `da_api`, `estimado` ou `manual`).
 - **Agendamento e modo gratuito**: estratégias `aproveitar-cota`, `somente-gratuito`, `gratuito-depois-pago`, `rodizio-por-tempo`, `rodizio-ponderado`, `prioridade-com-fallback`, `menor-custo`, `melhor-qualidade` e `fixo`. Camada paga só é usada mediante confirmação explícita e orçamento pago positivo.
@@ -57,7 +58,26 @@ pip install -e ".[all]"           # todos os provedores + keyring
 pip install -e ".[dev]"           # pytest, pytest-cov, mypy, ruff
 ```
 
-## Início rápido (demo offline, sem chaves)
+## Início rápido em 10 segundos (zero-config + Proxy OpenAI)
+
+```bash
+eva-orch up --demo    # ou apenas `eva-orch up` para detectar chaves no ambiente e Ollama local
+```
+
+Use em qualquer ferramenta compatível com OpenAI (Cursor, Cline, Continue, Aider ou SDK Python):
+
+```python
+from openai import OpenAI
+
+client = OpenAI(base_url="http://127.0.0.1:8765/v1", api_key="seu-token")
+resp = client.chat.completions.create(
+    model="eva-free",  # eva-auto | eva-free | eva-private | eva-best | eva-cheap
+    messages=[{"role": "user", "content": "Explique o padrao Circuit Breaker em 3 linhas."}],
+)
+print(resp.choices[0].message.content)
+```
+
+## Início rápido via CLI (orquestração de agentes offline)
 
 ```bash
 eva-orch init --demo
@@ -100,6 +120,8 @@ print(resultado["final"])
 
 | Comando | Descrição |
 |---|---|
+| `eva-orch up [--demo \| --allow-paid]` | Zero-config: detecta chaves/Ollama e sobe Proxy OpenAI (`/v1`) + Painel |
+| `eva-orch proxy` | Sobe o Proxy OpenAI (`/v1`) + Painel usando `eva-orch.json` |
 | `eva-orch init [--demo \| --free]` | Cria `eva-orch.json` e `workspace/` |
 | `eva-orch doctor` | Verifica chaves, saúde dos provedores, relógio UTC e permissões |
 | `eva-orch calibrate` | Exibe ranking empírico de qualidade/retrabalho, drift e recomendações canário |

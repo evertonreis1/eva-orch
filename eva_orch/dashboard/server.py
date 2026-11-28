@@ -16,6 +16,7 @@ from ..orchestrator import Orchestrator
 from ..reports import render_report_html, render_report_markdown
 from ..security.redaction import redact_obj
 from ..types import ConfidenceLevel
+from .proxy import create_proxy_router
 
 
 class QuotaEditRequest(BaseModel):
@@ -330,5 +331,7 @@ def create_dashboard_app(
                 orchestrator.event_bus.unsubscribe_async(queue)
 
         return StreamingResponse(_gen(), media_type="text/event-stream")
+
+    app.include_router(create_proxy_router(orchestrator, verify_auth))
 
     return app
