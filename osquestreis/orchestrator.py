@@ -290,7 +290,15 @@ class Orchestrator:
                     ),
                 )
             )
-        return self.scheduler.dry_run_plan(items)
+        sim = self.scheduler.dry_run_plan(items)
+        if not sim["fits_quota"]:
+            sim["free_scenarios"] = [
+                "fazer_essencial_hoje: executar apenas os passos prioritários que cabem na cota gratuita atual",
+                "distribuir_em_dias: salvar checkpoint e usar --auto-resume após a próxima renovação",
+                "usar_local: habilitar fallback para modelo local (Ollama) nas tarefas elegíveis",
+                "autorizar_pago: habilitar free_mode.paid_confirmed=true e budget.paid_budget_usd > 0",
+            ]
+        return sim
 
     # ---------- execução legada síncrona ----------
     def _executar_passo(self, step: Step, objetivo: str, prontos: Dict[str, str]) -> str:
@@ -865,6 +873,8 @@ class Orchestrator:
             sleep_fn=sleep_fn,
             on_decision=_on_decision,
             on_timeline=_on_timeline,
+            free_mode=cfg.free_mode,
+            paid_budget_usd=cfg.budget.paid_budget_usd,
         )
         store = StateStore(state_dir / "state.db", clock=eff_clock)
         return cls(
