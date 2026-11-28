@@ -13,6 +13,7 @@ from pathlib import Path
 from typing import Any, Awaitable, Callable, Coroutine, Dict, List, Optional, Tuple
 
 from .agent import Agent
+from .calibration import CalibrationEngine
 from .config import EvaOrchConfig
 from .errors import (
     BudgetExceededError,
@@ -79,6 +80,7 @@ class Orchestrator:
         quota_tracker: Optional[QuotaTracker] = None,
         state_store: Optional[StateStore] = None,
         event_bus: Optional[EventBus] = None,
+        calibration: Optional[CalibrationEngine] = None,
         config: Optional[EvaOrchConfig] = None,
         approval_callback: Optional[ApprovalCallback] = None,
         clock: Optional[Clock] = None,
@@ -103,6 +105,13 @@ class Orchestrator:
             clock=self.clock,
         )
         self.event_bus = event_bus or EventBus(clock=self.clock, redact=self.config.policies.redact_secrets)
+        self.calibration = calibration or CalibrationEngine(
+            Path(self.config.state_dir) / "calibration.db" if scheduler is not None else ":memory:",
+            clock=self.clock,
+            event_bus=self.event_bus,
+        )
+        if self.scheduler is not None and self.scheduler.calibration_engine is None:
+            self.scheduler.calibration_engine = self.calibration
         self.reconciler: Optional[UsageReconciler] = (
             UsageReconciler(
                 self.quota_tracker,
@@ -435,11 +444,14 @@ class Orchestrator:
         providers_used[step.id] = f"{producer_provider}/{producer_model}" if producer_provider else "desconhecido"
 
         reviews_done = 0
+        approved_first_pass = True
+        last_review_score = 8.5
+        total_step_tokens = res_obj.total_tokens
+        first_attempt_tokens = max(1, res_obj.total_tokens)
         if agente.reviewed_by and agente.reviewed_by in self.agents:
             revisor = self.agents[agente.reviewed_by]
             for rodada in range(1, self.max_review_rounds + 1):
                 reviews_done = rodada
-                # Para reduzir viés, tenta usar provedor diferente do produtor se houver mais de um
                 excl = (
                     [producer_provider]
                     if self.config.scheduler.prefer_different_reviewer_provider
@@ -464,7 +476,6 @@ class Orchestrator:
                         min_tier=self.config.scheduler.reviewer_min_tier,
                     )
                 except NoAvailableProviderError:
-                    # Fallback: permite o mesmo provedor caso nenhum outro atenda o tier/política
                     rev_res = await revisor.arun(
                         self.scheduler,
                         review_prompt,
@@ -475,6 +486,12 @@ class Orchestrator:
                         min_tier=self.config.scheduler.reviewer_min_tier,
                     )
                 aprovado, detalhe = self._parse_review_verdict(rev_res.output)
+                try:
+                    rev_json = extract_json(rev_res.output)
+                    if isinstance(rev_json, dict) and "nota" in rev_json:
+                        last_review_score = float(rev_json["nota"])
+                except Exception:
+                    last_review_score = 8.5 if aprovado else 4.0
                 self._emit(
                     "revisao",
                     run_id=run_id,
@@ -486,6 +503,8 @@ class Orchestrator:
                 )
                 if aprovado:
                     break
+                if rodada == 1:
+                    approved_first_pass = False
                 fix_res = await agente.arun(
                     self.scheduler,
                     f"{step.task}\n\nSua versão anterior:\n{saida}\n\nFeedback do revisor:\n{detalhe}\n\nCorrija.",
@@ -496,8 +515,20 @@ class Orchestrator:
                     data_sensitivity=sensitivity,
                 )
                 saida = fix_res.output
+                total_step_tokens += fix_res.total_tokens
                 if fix_res.providers_used:
                     providers_used[step.id] = f"{fix_res.providers_used[-1]}/{fix_res.models_used[-1]}"
+
+        if producer_provider:
+            self.calibration.record_outcome(
+                producer_provider,
+                producer_model or "default",
+                step.agent,
+                approved_first_pass=approved_first_pass,
+                review_score=last_review_score,
+                first_attempt_tokens=first_attempt_tokens,
+                total_tokens=total_step_tokens,
+            )
 
         self.state_store.save_checkpoint(
             run_id,

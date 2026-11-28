@@ -4,9 +4,12 @@ from __future__ import annotations
 import asyncio
 import random
 from datetime import datetime, timedelta
-from typing import Any, Awaitable, Callable, Dict, List, Optional, Tuple
+from typing import TYPE_CHECKING, Any, Awaitable, Callable, Dict, List, Optional, Tuple
 
 from ..config import FreeModeConfig, SchedulerConfig
+
+if TYPE_CHECKING:
+    from ..calibration import CalibrationEngine
 from ..errors import (
     AuthError,
     ContentBlockedError,
@@ -63,12 +66,14 @@ class ProviderScheduler:
         on_timeline: Optional[Callable[[Dict[str, Any]], None]] = None,
         free_mode: Optional[FreeModeConfig] = None,
         paid_budget_usd: Optional[float] = None,
+        calibration_engine: Optional["CalibrationEngine"] = None,
     ) -> None:
         self.providers: Dict[str, ProviderAdapter] = {p.name: p for p in providers}
         self.quota_tracker = quota_tracker
         self.config = config or SchedulerConfig()
         self.free_mode = free_mode or FreeModeConfig()
         self.paid_budget_usd = paid_budget_usd
+        self.calibration_engine = calibration_engine
         self.clock: Clock = clock or quota_tracker.clock or SystemClock()
         self._sleep = sleep_fn or asyncio.sleep
         self.on_decision = on_decision
@@ -279,6 +284,11 @@ class ProviderScheduler:
             else:
                 rl_norm = 0.7
 
+            emp_norm = (
+                self.calibration_engine.empirical_score(prov.name, model_id, req.agent_name)
+                if self.calibration_engine is not None
+                else 0.65
+            )
             breakdown = {
                 "use_it_or_lose_it": round(u_norm * w.use_it_or_lose_it, 4),
                 "burn_down": round(burn_norm * w.burn_down, 4),
@@ -286,6 +296,7 @@ class ProviderScheduler:
                 "latency": round(lat_norm * w.latency, 4),
                 "error_rate": round(err_norm * w.error_rate, 4),
                 "quality": round(qual_norm * w.quality, 4),
+                "empirical_quality": round(emp_norm * w.empirical_quality, 4),
                 "affinity": round(aff_norm * w.affinity, 4),
                 "rate_limit_headroom": round(rl_norm * w.rate_limit_headroom, 4),
             }

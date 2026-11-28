@@ -32,6 +32,7 @@
     <button class="tab" data-tab="costs">6. Custos & Consumo</button>
     <button class="tab" data-tab="config">7. Configuração</button>
     <button class="tab" data-tab="alerts">8. Alertas & Log</button>
+    <button class="tab" data-tab="calibration">9. Calibração & Canário</button>
   </nav>
 
   <main class="container">
@@ -130,6 +131,15 @@
       <h3>Eventos Recentes</h3>
       <input id="log-filter" type="text" placeholder="Filtrar eventos por texto ou tipo..." />
       <div id="events-list" class="list"></div>
+    </section>
+
+    <section id="tab-calibration" class="panel">
+      <h2>Calibração Empírica, Detecção de Drift & Recomendações Canário</h2>
+      <p class="muted">Mede qualidade real (aprovação em 1ª passada, nota da rubrica, multiplicador de retrabalho) e identifica quando modelos gratuitos/locais podem substituir modelos pagos com segurança.</p>
+      <h3>Ranking Empírico por (Provedor / Modelo / Agente)</h3>
+      <div id="cal-leaderboard" class="list"></div>
+      <h3>Recomendações de Promoção (Shadow Canary)</h3>
+      <div id="cal-recs" class="list"></div>
     </section>
   </main>
 

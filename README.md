@@ -29,6 +29,7 @@ flowchart TD
 - **Rastreamento de cotas e reserva atômica**: janelas configuráveis (minuto, hora, dia, semana, mês ou personalizada), reserva de segurança, reserva atômica sob concorrência, alertas em 70/85/95% e reconciliação automática via APIs oficiais de uso/cobrança (`UsageReconciler`). Todo valor exibido carrega selo de confiança (`exato`, `da_api`, `estimado` ou `manual`).
 - **Agendamento e modo gratuito**: estratégias `aproveitar-cota`, `somente-gratuito`, `gratuito-depois-pago`, `rodizio-por-tempo`, `rodizio-ponderado`, `prioridade-com-fallback`, `menor-custo`, `melhor-qualidade` e `fixo`. Camada paga só é usada mediante confirmação explícita e orçamento pago positivo.
 - **Resiliência, streaming e retomada**: streaming real de tokens (`StreamChunk`) transmitido via SSE para o painel, histórico neutro para troca de provedor no meio de laços de ferramentas, circuit breaker por provedor, checkpoints em SQLite por etapa, `resume` e `--auto-resume` após renovação de cota.
+- **Calibração empírica viva, detecção de drift e testes canário em sombra (`CalibrationEngine`)**: mede automaticamente, em produção real, a taxa de aprovação em 1ª passada, nota da rubrica de revisão e multiplicador de retrabalho por `(provedor, modelo, agente)`, retroalimentando o agendador, alertando quando um provedor degrada silenciosamente (`model_drift_detected`) e comparando modelos gratuitos/locais em sombra para recomendar promoções seguras (`PROMOVER` vs `MANTER_PRIMARIO`).
 - **Ferramentas e MCP nativo**: decorator `@tool`, ferramentas de workspace confinadas e suporte a servidores MCP (`stdio` ou HTTP JSON-RPC) declarados diretamente em `mcp_servers` no `eva-orch.json`.
 - **Segurança e privacidade**: confinamento de workspace (bloqueio de path traversal e symlinks), execução Python isolada, controle humano-no-circuito, redação de segredos em logs/painel, verificação de `Host` no servidor local e bloqueio de provedores que treinam com dados (ou política desconhecida) para tarefas `interno` e `confidencial`.
 - **Painel web local**: FastAPI em `127.0.0.1` com token, streaming de tokens e eventos via SSE, visão geral por provedor, camada gratuita, agentes e explicabilidade de decisões, linha do tempo de rodízio, DAG de execução, custos, configuração com modo sombra e exportação de relatórios (Markdown/HTML).
@@ -101,6 +102,7 @@ print(resultado["final"])
 |---|---|
 | `eva-orch init [--demo \| --free]` | Cria `eva-orch.json` e `workspace/` |
 | `eva-orch doctor` | Verifica chaves, saúde dos provedores, relógio UTC e permissões |
+| `eva-orch calibrate` | Exibe ranking empírico de qualidade/retrabalho, drift e recomendações canário |
 | `eva-orch providers [status \| test]` | Lista estado, cotas e testa conectividade dos provedores |
 | `eva-orch quota [show \| set]` | Exibe ou ajusta limites manuais de cota por janela |
 | `eva-orch agents` | Lista os agentes configurados, tiers e ferramentas |

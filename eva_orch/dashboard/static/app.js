@@ -212,6 +212,27 @@ function renderFreeMode() {
     : `<div class="muted">Nenhuma cadeia de fallback configurada.</div>`;
 }
 
+async function renderCalibration() {
+  try {
+    const cal = await api("/api/calibration");
+    document.getElementById("cal-leaderboard").innerHTML = (cal.leaderboard || []).length
+      ? cal.leaderboard.map(x => `
+        <div class="list-item">
+          <strong>${esc(x.provider)}/${esc(x.model)}</strong> (${esc(x.agent)})
+          <span class="pill ${x.drift_detected ? "err" : "ok"}">score=${x.empirical_score}</span>
+          <div class="muted">Amostras: ${x.samples} • 1ª passada: ${(x.first_pass_rate * 100).toFixed(0)}% • Nota: ${x.avg_review_score}/10 • Retrabalho: ${x.rework_multiplier}x${x.drift_detail ? ` • DRIFT: ${esc(x.drift_detail)}` : ""}</div>
+        </div>`).join("")
+      : `<div class="muted">Sem observações de calibração ainda. Execute tarefas para calibrar automaticamente.</div>`;
+    document.getElementById("cal-recs").innerHTML = (cal.recommendations || []).length
+      ? cal.recommendations.map(r => `
+        <div class="list-item">
+          <strong>${esc(r.verdict)}</strong> — ${esc(r.agent)}: <code>${esc(r.candidate_provider)}/${esc(r.candidate_model)}</code> vs <code>${esc(r.primary_provider)}/${esc(r.primary_model)}</code>
+          <div class="muted">${esc(r.reason)}</div>
+        </div>`).join("")
+      : `<div class="muted">Nenhum teste canário registrado ainda.</div>`;
+  } catch (_) {}
+}
+
 async function refresh() {
   try {
     STATE = await api("/api/overview");
@@ -224,6 +245,7 @@ async function refresh() {
     renderRuns();
     renderCosts();
     renderAlertsAndEvents();
+    renderCalibration();
   } catch (err) {
     setStale(true);
   }

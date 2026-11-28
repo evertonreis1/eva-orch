@@ -138,6 +138,11 @@ def main(argv: Optional[List[str]] = None) -> int:
     s_rep.add_argument("--config", default="eva-orch.json")
     s_rep.add_argument("--demo", action="store_true")
 
+    # calibrate
+    s_cal = sub.add_parser("calibrate", help="exibe ranking empírico de qualidade/retrabalho, drift e recomendações canário")
+    s_cal.add_argument("--config", default="eva-orch.json")
+    s_cal.add_argument("--demo", action="store_true")
+
     # doctor
     s_doc = sub.add_parser("doctor", help="diagnóstico de chaves, conectividade, relógio, Ollama e permissões")
     s_doc.add_argument("--config", default="eva-orch.json")
@@ -253,6 +258,24 @@ def main(argv: Optional[List[str]] = None) -> int:
             app = create_dashboard_app(orq, token=a.token)
             print(f"Painel eva-orch em http://{a.host}:{a.port}/ (token configurado)")
             uvicorn.run(app, host=a.host, port=a.port, log_level="warning")
+            return 0
+
+        if a.cmd == "calibrate":
+            orq = _load_orchestrator(a.config, demo=a.demo, verbose=False)
+            board = orq.calibration.leaderboard()
+            print(f"{'PROVEDOR/MODELO':<30} {'AGENTE':<14} {'SCORE':<7} {'1A_PASS':<8} {'NOTA':<6} {'RETRAB':<7} {'DRIFT'}")
+            print("-" * 88)
+            for x in board:
+                print(
+                    f"{x.provider + '/' + x.model:<30} {x.agent:<14} {x.empirical_score:<7.3f} "
+                    f"{x.first_pass_rate * 100:<7.0f}% {x.avg_review_score:<6.1f} {x.rework_multiplier:<6.2f}x "
+                    f"{'SIM' if x.drift_detected else 'nao'}"
+                )
+            recs = orq.calibration.get_recommendations()
+            if recs:
+                print("\nRecomendacoes Canario:")
+                for rec in recs:
+                    print(f"  [{rec.verdict}] {rec.agent}: {rec.reason}")
             return 0
 
         if a.cmd == "doctor":

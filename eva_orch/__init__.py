@@ -1,5 +1,6 @@
 """eva-orch: orquestrador multi-provedor de agentes de IA com rastreamento de cotas e painel web."""
 from .agent import Agent, AgentRunResult
+from .calibration import CalibrationEngine, CanaryRecommendation, ModelCalibrationStats
 from .config import EvaOrchConfig, FreeModeConfig, MCPServerConfig, ProviderConfig, QuotaWindowConfig, SchedulerConfig
 from .defaults import build_default_config, build_demo_config, build_free_profile_config, default_agents_config
 from .errors import (
@@ -55,6 +56,9 @@ __all__ = [
     "tool",
     "builtin_tools",
     "mcp_tool_adapter",
+    "CalibrationEngine",
+    "CanaryRecommendation",
+    "ModelCalibrationStats",
     "FreeModeConfig",
     "MCPServerConfig",
     "MCPClient",
@@ -108,4 +112,4 @@ __all__ = [
     "BudgetExceededError",
     "ApprovalDeniedError",
 ]
-__version__ = "0.4.0"
+__version__ = "0.5.0"

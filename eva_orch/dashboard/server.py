@@ -295,6 +295,13 @@ def create_dashboard_app(
         orchestrator.event_bus.emit("config_updated", strategy=orchestrator.scheduler.config.strategy)
         return {"ok": True, "strategy": orchestrator.scheduler.config.strategy}
 
+    @app.get("/api/calibration", dependencies=[Depends(verify_auth)])
+    async def api_calibration() -> Dict[str, Any]:
+        board = [x.model_dump(mode="json") for x in orchestrator.calibration.leaderboard()]
+        recs = [r.model_dump(mode="json") for r in orchestrator.calibration.get_recommendations()]
+        drifts = [x for x in board if x["drift_detected"]]
+        return {"leaderboard": board, "recommendations": recs, "drift_alerts": drifts}
+
     @app.post("/api/quota/reconcile", dependencies=[Depends(verify_auth)])
     async def api_reconcile_quota() -> Dict[str, Any]:
         if orchestrator.reconciler is None:

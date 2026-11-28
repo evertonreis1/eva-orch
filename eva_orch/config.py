@@ -80,12 +80,13 @@ class ProviderConfig(BaseModel):
 
 
 class SchedulerWeights(BaseModel):
-    use_it_or_lose_it: float = 0.35
-    burn_down: float = 0.20
-    cost: float = 0.15
-    latency: float = 0.10
-    error_rate: float = 0.10
-    quality: float = 0.05
+    use_it_or_lose_it: float = 0.30
+    burn_down: float = 0.18
+    cost: float = 0.13
+    latency: float = 0.08
+    error_rate: float = 0.08
+    quality: float = 0.06
+    empirical_quality: float = 0.12
     affinity: float = 0.03
     rate_limit_headroom: float = 0.02
 
