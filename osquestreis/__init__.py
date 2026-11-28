@@ -1,7 +1,7 @@
 """osquestreis: orquestrador multi-provedor de agentes de IA com rastreamento de cotas e painel web."""
 from .agent import Agent, AgentRunResult
-from .config import OsquestreisConfig, ProviderConfig, QuotaWindowConfig, SchedulerConfig
-from .defaults import build_default_config, build_demo_config, default_agents_config
+from .config import FreeModeConfig, OsquestreisConfig, ProviderConfig, QuotaWindowConfig, SchedulerConfig
+from .defaults import build_default_config, build_demo_config, build_free_profile_config, default_agents_config
 from .errors import (
     ApprovalDeniedError,
     AuthError,
@@ -54,12 +54,14 @@ __all__ = [
     "tool",
     "builtin_tools",
     "mcp_tool_adapter",
+    "FreeModeConfig",
     "OsquestreisConfig",
     "ProviderConfig",
     "QuotaWindowConfig",
     "SchedulerConfig",
     "build_default_config",
     "build_demo_config",
+    "build_free_profile_config",
     "default_agents_config",
     "ProviderAdapter",
     "FakeProvider",
@@ -102,4 +104,4 @@ __all__ = [
     "BudgetExceededError",
     "ApprovalDeniedError",
 ]
-__version__ = "0.2.0"
+__version__ = "0.3.0"

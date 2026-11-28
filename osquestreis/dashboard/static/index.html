@@ -19,14 +19,19 @@
     </div>
   </header>
 
+  <div id="stale-banner" class="notice hidden" style="margin:.6rem 1.4rem 0;border-left-color:var(--err);">
+    ⚠️ <strong>DADOS DESATUALIZADOS</strong> — Conexão em tempo real com o servidor perdida. Tentando reconectar...
+  </div>
+
   <nav class="tabs" id="tabs">
     <button class="tab active" data-tab="overview">1. Visão Geral</button>
-    <button class="tab" data-tab="agents">2. Agentes</button>
-    <button class="tab" data-tab="timeline">3. Linha do Tempo</button>
-    <button class="tab" data-tab="runs">4. Execução & DAG</button>
-    <button class="tab" data-tab="costs">5. Custos & Consumo</button>
-    <button class="tab" data-tab="config">6. Configuração</button>
-    <button class="tab" data-tab="alerts">7. Alertas & Log</button>
+    <button class="tab" data-tab="free">2. Camada Gratuita</button>
+    <button class="tab" data-tab="agents">3. Agentes</button>
+    <button class="tab" data-tab="timeline">4. Linha do Tempo</button>
+    <button class="tab" data-tab="runs">5. Execução & DAG</button>
+    <button class="tab" data-tab="costs">6. Custos & Consumo</button>
+    <button class="tab" data-tab="config">7. Configuração</button>
+    <button class="tab" data-tab="alerts">8. Alertas & Log</button>
   </nav>
 
   <main class="container">
@@ -41,6 +46,13 @@
       </div>
       <div id="quick-run-result" class="notice hidden"></div>
       <div id="providers-grid" class="grid"></div>
+    </section>
+
+    <section id="tab-free" class="panel">
+      <h2>Camada Gratuita & Cadeia de Fallback</h2>
+      <div id="free-summary" class="grid"></div>
+      <h3>Ordem da Cadeia de Fallback Gratuita</h3>
+      <div id="free-chain" class="list"></div>
     </section>
 
     <section id="tab-agents" class="panel">
@@ -82,6 +94,8 @@
         <label>Estratégia do Agendador:
           <select id="cfg-strategy">
             <option value="aproveitar-cota">aproveitar-cota (use-it-or-lose-it)</option>
+            <option value="somente-gratuito">somente-gratuito (custo zero)</option>
+            <option value="gratuito-depois-pago">gratuito-depois-pago (pago só c/ confirmação)</option>
             <option value="rodizio-por-tempo">rodizio-por-tempo</option>
             <option value="rodizio-ponderado">rodizio-ponderado</option>
             <option value="prioridade-com-fallback">prioridade-com-fallback</option>

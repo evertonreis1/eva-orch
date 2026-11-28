@@ -6,6 +6,15 @@ const STATE_EMOJI = { saudavel: "🟢", degradado: "🟡", limitado: "🟠", ind
 const STATE_CLASS = { saudavel: "ok", degradado: "warn", limitado: "limit", indisponivel: "err", pausado: "pause" };
 const PROV_COLORS = ["#38bdf8", "#a78bfa", "#34d399", "#fbbf24", "#f87171", "#f472b6"];
 
+function esc(str) {
+  return String(str ?? "").replace(/[&<>"']/g, m => ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;", "'": "&#39;" }[m]));
+}
+
+function setStale(isStale) {
+  const b = document.getElementById("stale-banner");
+  if (b) b.classList.toggle("hidden", !isStale);
+}
+
 async function api(path, opts = {}) {
   const headers = Object.assign({ "Content-Type": "application/json" }, opts.headers || {});
   if (TOKEN) headers["Authorization"] = `Bearer ${TOKEN}`;
@@ -58,12 +67,13 @@ function renderOverview() {
     const rl = p.rate_limit ? `RPM: ${p.rate_limit.remaining_requests ?? "?"}/${p.rate_limit.limit_requests ?? "?"} | TPM: ${p.rate_limit.remaining_tokens ?? "?"}` : "RPM/TPM: aguardando headers";
     const card = document.createElement("div");
     card.className = "card";
+    const privLabel = p.trains_on_user_data ? `treina: ${esc(p.treina_com_seus_dados)}` : "privado (não treina)";
     card.innerHTML = `
       <div class="card-head">
-        <div><strong>${p.name}</strong> <span class="muted">(${p.type}${p.is_local ? " • local" : ""})</span></div>
-        <span class="pill ${cls}">${emoji} ${p.state}</span>
+        <div><strong>${esc(p.name)}</strong> <span class="muted">(${esc(p.type)})</span> <span class="pill">${esc(p.camada)}</span></div>
+        <span class="pill ${cls}">${emoji} ${esc(p.state)}</span>
       </div>
-      <div class="muted">${p.reason} • Modelos: ${p.models.join(", ")}</div>
+      <div class="muted">${esc(p.reason)} • Privacidade: <strong>${privLabel}</strong> • Modelos: ${esc(p.models.join(", "))}</div>
       ${windowsHtml}
       <div class="meta">
         <span>CB: ${p.circuit_breaker}</span>
@@ -182,15 +192,41 @@ function renderAlertsAndEvents() {
   ).join("") || `<div class="muted">Sem eventos no log.</div>`;
 }
 
+function renderFreeMode() {
+  if (!STATE || !STATE.free_quota) return;
+  const fq = STATE.free_quota;
+  const fm = STATE.free_mode || {};
+  document.getElementById("free-summary").innerHTML = `
+    <div class="card">
+      <div class="card-head"><strong>Cota Gratuita Aproveitada Hoje</strong><span class="badge-conf">${esc(fq.confidence)}</span></div>
+      <div style="font-size:1.6rem;font-weight:700;">${fq.daily_utilization_pct}%</div>
+      <div class="muted">Restante hoje: ${fq.daily_remaining_tokens.toLocaleString()} / ${fq.daily_limit_tokens.toLocaleString()} tokens</div>
+    </div>
+    <div class="card">
+      <div class="card-head"><strong>Ao Esgotar Tudo</strong><span class="pill">${esc(fm.on_exhausted || "esperar-renovacao")}</span></div>
+      <div class="muted">Próxima renovação: ${esc(fq.next_reset_at || "indefinida")} • Fallback local: ${fm.use_local_fallback ? "ativo" : "desligado"} • Pago confirmado: ${fm.paid_confirmed ? "sim" : "não"}</div>
+    </div>`;
+  const chain = fm.fallback_chain || [];
+  document.getElementById("free-chain").innerHTML = chain.length
+    ? chain.map((name, i) => `<div class="list-item"><strong>#${i + 1}</strong> ${esc(name)}</div>`).join("")
+    : `<div class="muted">Nenhuma cadeia de fallback configurada.</div>`;
+}
+
 async function refresh() {
-  STATE = await api("/api/overview");
-  EVENTS = await api("/api/events/history?limit=100");
-  renderOverview();
-  renderAgentsAndDecisions();
-  renderTimeline();
-  renderRuns();
-  renderCosts();
-  renderAlertsAndEvents();
+  try {
+    STATE = await api("/api/overview");
+    EVENTS = await api("/api/events/history?limit=100");
+    setStale(false);
+    renderOverview();
+    renderFreeMode();
+    renderAgentsAndDecisions();
+    renderTimeline();
+    renderRuns();
+    renderCosts();
+    renderAlertsAndEvents();
+  } catch (err) {
+    setStale(true);
+  }
 }
 
 async function togglePause(name, paused) {
@@ -272,8 +308,8 @@ document.getElementById("btn-cfg-save").onclick = async () => {
 function connectSSE() {
   const es = new EventSource(`/api/events?token=${encodeURIComponent(TOKEN)}`);
   const pill = document.getElementById("live-pill");
-  es.onopen = () => { pill.textContent = "SSE Conectado"; pill.className = "pill ok"; };
-  es.onerror = () => { pill.textContent = "Reconectando..."; pill.className = "pill warn"; };
+  es.onopen = () => { pill.textContent = "SSE Conectado"; pill.className = "pill ok"; setStale(false); };
+  es.onerror = () => { pill.textContent = "Desconectado (dados desatualizados)"; pill.className = "pill err"; setStale(true); };
   es.onmessage = (msg) => {
     try {
       const ev = JSON.parse(msg.data);

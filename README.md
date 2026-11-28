@@ -125,12 +125,21 @@ Quando uma fonte mais confiável chega, o `QuotaTracker` reconcilia a contagem l
 
 ### Estratégias de agendamento (`--strategy`)
 - `aproveitar-cota` (padrão): prioriza cotas com grande saldo restante e renovação próxima (*use-it-or-lose-it*) + ritmo de queima (*burn-down*).
+- `somente-gratuito` (`--free-only`): usa exclusivamente camadas `gratuita` e `local`, nunca gasta em provedores pagos.
+- `gratuito-depois-pago`: encadeia camadas gratuitas e modelo local; só usa camada paga se `free_mode.paid_confirmed=true` e `budget.paid_budget_usd > 0`.
 - `rodizio-por-tempo`: alterna provedores em janelas de tempo configuráveis (ex.: 60 min cada).
 - `rodizio-ponderado`: distribui proporcionalmente ao peso (`weight`) de cada provedor.
 - `prioridade-com-fallback`: segue `priority` fixa, fazendo failover automático em caso de erro/limite.
 - `menor-custo`: escolhe o modelo elegível mais barato.
 - `melhor-qualidade`: escolhe o maior tier disponível.
 - `fixo`: fixa em um provedor específico.
+
+### Modo gratuito (custo zero) e privacidade
+- Gere o perfil pronto com `osquestreis init --free` (3 provedores com camada gratuita via API + 1 modelo local Ollama, todos os limites marcados como `verified: false` para conferência na documentação oficial).
+- **Privacidade**: cada provedor declara `treina_com_seus_dados` (`verdadeiro`, `falso` ou `desconhecido`). Por segurança, `desconhecido` conta como `verdadeiro`: tarefas `interno` e `confidencial` nunca são enviadas a provedores que treinam com dados.
+- **Reserva atômica**: o `QuotaTracker` reserva tokens estimados antes de cada chamada e libera/ajusta após a resposta, evitando gasto duplo sob concorrência.
+- **Conformidade (`permite_varias_chaves`)**: o padrão é `false` — configurações com chaves duplicadas do mesmo provedor em nuvem são recusadas automaticamente. Só pode ser ativado por opt-in explícito quando permitido pelos termos do provedor.
+- **Diagnóstico**: rode `osquestreis doctor` para verificar chaves, saúde dos provedores, Ollama local, relógio UTC e permissões do workspace.
 
 ### Checkpoints e retomada automática
 Cada passo concluído gera um checkpoint em `.osquestreis/state.db`. Se todas as cotas esgotarem, a execução pausa (`paused_quota`), informa o próximo horário de renovação e pode ser retomada com `osquestreis resume <run_id>` — ou automaticamente com `--auto-resume`.

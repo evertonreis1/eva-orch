@@ -7,8 +7,8 @@ import secrets
 from pathlib import Path
 from typing import Any, AsyncIterator, Dict, List, Optional
 
-from fastapi import Depends, FastAPI, Header, HTTPException, Query
-from fastapi.responses import HTMLResponse, PlainTextResponse, StreamingResponse
+from fastapi import Depends, FastAPI, Header, HTTPException, Query, Request
+from fastapi.responses import HTMLResponse, JSONResponse, PlainTextResponse, StreamingResponse
 from fastapi.staticfiles import StaticFiles
 from pydantic import BaseModel
 
@@ -65,9 +65,21 @@ def create_dashboard_app(
     api_token = token if token is not None else (orchestrator.config.dashboard.token or secrets.token_urlsafe(18))
     static_dir = Path(__file__).with_name("static")
 
-    app = FastAPI(title="osquestreis dashboard", version="0.2.0")
+    app = FastAPI(title="osquestreis dashboard", version="0.3.0")
     app.state.token = api_token
     app.state.orchestrator = orchestrator
+
+    _allowed_hosts = {"127.0.0.1", "localhost", "::1", "[::1]", "testserver"}
+
+    @app.middleware("http")
+    async def verify_host_header(request: Request, call_next):
+        host_hdr = (request.headers.get("host") or "").split(":")[0].lower()
+        if host_hdr and host_hdr not in _allowed_hosts:
+            return JSONResponse(
+                status_code=403,
+                content={"detail": f"Cabeçalho Host não permitido (somente localhost): {host_hdr}"},
+            )
+        return await call_next(request)
 
     if static_dir.exists():
         app.mount("/static", StaticFiles(directory=str(static_dir)), name="static")
@@ -112,6 +124,9 @@ def create_dashboard_app(
                     "name": pname,
                     "type": prov.provider_type,
                     "is_local": prov.config.is_local,
+                    "camada": prov.config.camada,
+                    "treina_com_seus_dados": prov.config.treina_com_seus_dados,
+                    "trains_on_user_data": prov.config.trains_on_user_data(),
                     "models": [m.id for m in prov.config.models],
                     "state": state,
                     "reason": reason,
@@ -129,6 +144,8 @@ def create_dashboard_app(
             {
                 "strategy": orchestrator.scheduler.config.strategy,
                 "forced_provider": orchestrator.scheduler.get_forced_provider(),
+                "free_mode": orchestrator.scheduler.free_mode.model_dump(mode="json"),
+                "free_quota": orchestrator.quota_tracker.free_quota_summary(),
                 "providers": cards,
                 "active_tasks": list(orchestrator.active_tasks.values()),
                 "recent_decisions": [d.model_dump(mode="json") for d in orchestrator.scheduler.decisions[-30:]],

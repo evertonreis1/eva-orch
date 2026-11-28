@@ -12,7 +12,7 @@ from typing import List, Optional
 
 from .config import OsquestreisConfig
 from .dashboard import create_dashboard_app
-from .defaults import build_demo_config
+from .defaults import build_demo_config, build_free_profile_config
 from .errors import OsquestreisError
 from .orchestrator import Orchestrator
 from .reports import render_report_html, render_report_markdown
@@ -71,6 +71,7 @@ def main(argv: Optional[List[str]] = None) -> int:
     # init
     s_init = sub.add_parser("init", help="cria osquestreis.json e workspace/ no diretório atual")
     s_init.add_argument("--demo", action="store_true", help="cria configuração offline com provedores falsos (sem chaves)")
+    s_init.add_argument("--free", action="store_true", help="cria perfil pessoal gratuito (3 provedores gratuitos + 1 local)")
     s_init.add_argument("--force", action="store_true", help="sobrescreve osquestreis.json existente")
 
     # providers
@@ -107,6 +108,7 @@ def main(argv: Optional[List[str]] = None) -> int:
     s_run.add_argument("--mode", choices=["plan", "route", "pipeline"], default="plan")
     s_run.add_argument("--pipeline", help="agentes separados por vírgula (modo pipeline)")
     s_run.add_argument("--strategy")
+    s_run.add_argument("--free-only", action="store_true", help="força estratégia somente-gratuito (custo zero)")
     s_run.add_argument("--budget", type=float, help="limite máximo de custo em USD")
     s_run.add_argument("--approve-mode", choices=["auto", "confirmar-acoes-perigosas", "confirmar-tudo"])
     s_run.add_argument("--dry-run", action="store_true")
@@ -136,6 +138,11 @@ def main(argv: Optional[List[str]] = None) -> int:
     s_rep.add_argument("--config", default="osquestreis.json")
     s_rep.add_argument("--demo", action="store_true")
 
+    # doctor
+    s_doc = sub.add_parser("doctor", help="diagnóstico de chaves, conectividade, relógio, Ollama e permissões")
+    s_doc.add_argument("--config", default="osquestreis.json")
+    s_doc.add_argument("--demo", action="store_true")
+
     # dashboard
     s_dash = sub.add_parser("dashboard", help="sobe o painel web local em tempo real")
     s_dash.add_argument("--config", default="osquestreis.json")
@@ -154,6 +161,9 @@ def main(argv: Optional[List[str]] = None) -> int:
             if a.demo:
                 build_demo_config().to_file(destino)
                 print("Criado osquestreis.json (modo DEMO offline) e workspace/.")
+            elif a.free:
+                build_free_profile_config().to_file(destino)
+                print("Criado osquestreis.json (perfil pessoal GRATUITO: 3 provedores + 1 local) e workspace/.")
             else:
                 shutil.copy(Path(__file__).with_name("default_config.json"), destino)
                 print("Criado osquestreis.json (3 provedores + 1 local) e workspace/.")
@@ -245,11 +255,32 @@ def main(argv: Optional[List[str]] = None) -> int:
             uvicorn.run(app, host=a.host, port=a.port, log_level="warning")
             return 0
 
+        if a.cmd == "doctor":
+            from datetime import datetime, timezone
+
+            orq = _load_orchestrator(a.config, demo=a.demo, verbose=False)
+            assert orq.scheduler is not None
+            print("=== osquestreis doctor ===")
+            print(f"Relógio UTC: {datetime.now(timezone.utc).isoformat()}")
+            ws = Path(orq.config.workspace)
+            ws.mkdir(parents=True, exist_ok=True)
+            print(f"Workspace: {ws.resolve()} (gravável: OK)")
+            print(f"Modo gratuito: {'ativo' if orq.config.free_mode.enabled else 'inativo'} | paid_budget_usd={orq.config.budget.paid_budget_usd}")
+            for name, prov in orq.scheduler.providers.items():
+                has_key = True if (prov.config.is_local or prov.provider_type == "fake") else bool(prov.config.resolve_api_key())
+                st = asyncio.run(prov.health_check())
+                print(
+                    f"  - {name:<16} [{prov.config.camada:<8}] chave={'OK' if has_key else 'AUSENTE':<7} "
+                    f"saude={'OK' if st.ok else 'FALHA':<5} treina={prov.config.treina_com_seus_dados}"
+                )
+            return 0
+
         if a.cmd == "run":
+            eff_strategy = "somente-gratuito" if a.free_only else a.strategy
             orq = _load_orchestrator(
                 a.config,
                 demo=a.demo,
-                strategy=a.strategy,
+                strategy=eff_strategy,
                 approve_mode=a.approve_mode,
                 budget_usd=a.budget,
                 verbose=not a.quiet,
