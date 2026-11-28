@@ -235,6 +235,8 @@ def make_fake_provider(
     *,
     tier: str = "A",
     is_local: bool = False,
+    camada: str | None = None,
+    treina_com_seus_dados: str | None = None,
     cost_in: float = 1.0,
     cost_out: float = 3.0,
     script: Optional[List[FakeScriptStep]] = None,
@@ -243,6 +245,8 @@ def make_fake_provider(
 ) -> FakeProvider:
     from ..types import DataSensitivity, QualityTier
 
+    eff_camada = camada or ("local" if is_local else "paga")
+    eff_treina = treina_com_seus_dados or ("falso" if is_local else "falso")
     sensitivities = provider_kwargs.pop(
         "allowed_sensitivities",
         [DataSensitivity.PUBLICO, DataSensitivity.INTERNO, DataSensitivity.CONFIDENCIAL]
@@ -253,6 +257,8 @@ def make_fake_provider(
         name=name,
         type="fake",
         is_local=is_local,
+        camada=eff_camada,  # type: ignore[arg-type]
+        treina_com_seus_dados=eff_treina,  # type: ignore[arg-type]
         allowed_sensitivities=sensitivities,
         models=[
             ModelConfig(
@@ -262,6 +268,8 @@ def make_fake_provider(
                     cost_input_per_1m=cost_in,
                     cost_output_per_1m=cost_out,
                     pricing_verified=False,
+                    camada=eff_camada,  # type: ignore[arg-type]
+                    treina_com_seus_dados=eff_treina,  # type: ignore[arg-type]
                 ),
             )
         ],

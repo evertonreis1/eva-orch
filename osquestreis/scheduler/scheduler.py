@@ -6,7 +6,7 @@ import random
 from datetime import datetime, timedelta
 from typing import Any, Awaitable, Callable, Dict, List, Optional, Tuple
 
-from ..config import SchedulerConfig
+from ..config import FreeModeConfig, SchedulerConfig
 from ..errors import (
     AuthError,
     ContentBlockedError,
@@ -26,6 +26,7 @@ from ..types import (
     CandidateScore,
     CompletionRequest,
     CompletionResponse,
+    DataSensitivity,
     ModelCapabilities,
     RoutingDecision,
     TaskRequirements,
@@ -57,10 +58,14 @@ class ProviderScheduler:
         sleep_fn: Optional[Callable[[float], Awaitable[None]]] = None,
         on_decision: Optional[Callable[[RoutingDecision], None]] = None,
         on_timeline: Optional[Callable[[Dict[str, Any]], None]] = None,
+        free_mode: Optional[FreeModeConfig] = None,
+        paid_budget_usd: Optional[float] = None,
     ) -> None:
         self.providers: Dict[str, ProviderAdapter] = {p.name: p for p in providers}
         self.quota_tracker = quota_tracker
         self.config = config or SchedulerConfig()
+        self.free_mode = free_mode or FreeModeConfig()
+        self.paid_budget_usd = paid_budget_usd
         self.clock: Clock = clock or quota_tracker.clock or SystemClock()
         self._sleep = sleep_fn or asyncio.sleep
         self.on_decision = on_decision
@@ -144,6 +149,36 @@ class ProviderScheduler:
                     reasons.append("excluído pela tarefa")
                 if req.data_sensitivity not in prov.config.allowed_sensitivities:
                     reasons.append(f"política de dados bloqueia '{req.data_sensitivity.value}'")
+                if (
+                    req.data_sensitivity in (DataSensitivity.INTERNO, DataSensitivity.CONFIDENCIAL)
+                    and prov.config.trains_on_user_data()
+                ):
+                    reasons.append(
+                        f"privacidade: provedor com treina_com_seus_dados='{prov.config.treina_com_seus_dados}' "
+                        f"não pode receber dados '{req.data_sensitivity.value}'"
+                    )
+
+                strategy = req.strategy_override or self.config.strategy
+                if prov.config.camada == "paga":
+                    if strategy == "somente-gratuito":
+                        reasons.append("estratégia somente-gratuito bloqueia camada paga")
+                    elif strategy == "gratuito-depois-pago" or self.free_mode.enabled:
+                        if not self.free_mode.paid_confirmed:
+                            reasons.append("camada paga bloqueada sem confirmação explícita do usuário")
+                        elif self.paid_budget_usd is not None and self.paid_budget_usd <= 0.0:
+                            reasons.append("orçamento pago é zero (paid_budget_usd=0)")
+                        elif (
+                            self.paid_budget_usd is not None
+                            and self.quota_tracker.total_paid_cost_usd() >= self.paid_budget_usd
+                        ):
+                            reasons.append("teto de orçamento pago atingido")
+                if (
+                    prov.config.camada == "local"
+                    and self.free_mode.enabled
+                    and not self.free_mode.use_local_fallback
+                ):
+                    reasons.append("fallback local desativado no free_mode")
+
                 if not self._breakers[prov.name].allow_request():
                     reasons.append("circuit breaker aberto")
                 if self.is_in_cooldown(prov.name):
@@ -302,6 +337,24 @@ class ProviderScheduler:
                     c.reason = f"forçado pelo usuário ({c.reason})"
                 return ranked_forced + self._score_use_it_or_lose_it(others, req)
 
+        if strategy in ("somente-gratuito", "gratuito-depois-pago"):
+            chain = self.free_mode.fallback_chain
+            base_scored = self._score_use_it_or_lose_it(eligible, req)
+            by_key = {(c.provider, c.model): c for c in base_scored}
+            layer_bonus = {"gratuita": 100.0, "local": 50.0, "paga": 0.0}
+            out: List[CandidateScore] = []
+            for p, m, _ in eligible:
+                c = by_key[(p.name, m)]
+                bonus = layer_bonus.get(p.config.camada, 0.0)
+                if p.name in chain:
+                    bonus += max(0.0, 20.0 - chain.index(p.name))
+                c.score = round(c.score + bonus, 5)
+                c.breakdown["camada_free_bonus"] = bonus
+                c.reason = f"{strategy} ({p.config.camada}; {c.reason})"
+                out.append(c)
+            out.sort(key=lambda x: x.score, reverse=True)
+            return out
+
         if strategy == "fixo":
             target = self.config.fixed_provider or (req.preferred_providers[0] if req.preferred_providers else None)
             picked = [c for c in eligible if c[0].name == target] if target else eligible
@@ -383,8 +436,20 @@ class ProviderScheduler:
             scored.sort(key=lambda c: c.score, reverse=True)
             return scored
 
-        # padrão: aproveitar-cota
-        return self._score_use_it_or_lose_it(eligible, req)
+        # padrão: aproveitar-cota (com bônus gratuito-primeiro quando free_mode estiver ativo)
+        scored = self._score_use_it_or_lose_it(eligible, req)
+        if self.free_mode.enabled:
+            prov_map = {p.name: p.config.camada for p, _, _ in eligible}
+            for c in scored:
+                cam = prov_map.get(c.provider, "paga")
+                if cam == "gratuita":
+                    c.score = round(c.score + 2.0, 5)
+                    c.breakdown["gratuito_primeiro"] = 2.0
+                elif cam == "local":
+                    c.score = round(c.score + 1.0, 5)
+                    c.breakdown["gratuito_primeiro"] = 1.0
+            scored.sort(key=lambda x: x.score, reverse=True)
+        return scored
 
     def select(self, req: TaskRequirements) -> RoutingDecision:
         """Retorna a lista ordenada de candidatos elegíveis e o motivo da escolha."""
@@ -458,11 +523,17 @@ class ProviderScheduler:
             req = request_builder(cand.model)
             attempts = self.config.max_retries_per_provider + 1
             for attempt in range(attempts):
+                reservation_id = self.quota_tracker.try_reserve(cand.provider, requirements.estimated_tokens)
+                if reservation_id is None:
+                    errors.append(f"{cand.provider}: sem folga para reserva atômica")
+                    break
                 try:
                     async with self._semaphores[cand.provider]:
                         resp = await prov.complete(req)
                     cb.record_success()
                     self._weighted_counts[cand.provider] = self._weighted_counts.get(cand.provider, 0) + 1
+                    self.quota_tracker.release_reservation(reservation_id)
+                    reservation_id = None
                     self.quota_tracker.record_usage(
                         cand.provider,
                         cand.model,
@@ -479,8 +550,8 @@ class ProviderScheduler:
                         decision.reason = f"failover para {cand.provider}/{cand.model} após falhas: {'; '.join(errors)}"
                     self._record_decision(decision, task_id=task_id, failover=idx > 0)
                     return resp, decision
-
                 except QuotaExhaustedError as exc:
+                    self.quota_tracker.release_reservation(reservation_id)
                     self.quota_tracker.mark_exhausted(cand.provider, exc.reset_at)
                     self.quota_tracker.record_usage(
                         cand.provider,
@@ -495,6 +566,7 @@ class ProviderScheduler:
                     break  # troca imediatamente para o próximo provedor
 
                 except RateLimitedError as exc:
+                    self.quota_tracker.release_reservation(reservation_id)
                     delay = exc.retry_after if exc.retry_after is not None else min(10.0, (2 ** attempt) + random.uniform(0.05, 0.3))
                     self.set_cooldown(cand.provider, delay)
                     errors.append(f"{cand.provider}: rate limit ({delay:.1f}s)")
@@ -505,6 +577,7 @@ class ProviderScheduler:
                     break  # se há outro provedor, faz failover rápido
 
                 except (OverloadedError, ProviderTimeoutError) as exc:
+                    self.quota_tracker.release_reservation(reservation_id)
                     cb.record_failure()
                     self.quota_tracker.record_usage(
                         cand.provider,
@@ -523,15 +596,18 @@ class ProviderScheduler:
                     break
 
                 except AuthError as exc:
+                    self.quota_tracker.release_reservation(reservation_id)
                     cb.record_failure(force_open=True)
                     errors.append(f"{cand.provider}: auth error")
                     self._record_timeline_event(cand.provider, cand.model, "auth_error", str(exc), task_id)
                     break
 
                 except (InvalidRequestError, ContentBlockedError):
+                    self.quota_tracker.release_reservation(reservation_id)
                     raise  # erro de entrada/conteúdo não deve ser mascarado por failover silencioso
 
                 except ProviderError as exc:
+                    self.quota_tracker.release_reservation(reservation_id)
                     cb.record_failure()
                     errors.append(f"{cand.provider}: {exc.raw_message}")
                     self._record_timeline_event(cand.provider, cand.model, "provider_error", str(exc), task_id)

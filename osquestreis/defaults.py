@@ -7,6 +7,7 @@ from .config import (
     AgentConfig,
     BudgetConfig,
     DashboardConfig,
+    FreeModeConfig,
     ModelConfig,
     OsquestreisConfig,
     PoliciesConfig,
@@ -306,11 +307,190 @@ def build_default_config() -> OsquestreisConfig:
     )
 
 
+def build_free_profile_config() -> OsquestreisConfig:
+    """Perfil de exemplo: uso pessoal gratuito (3 provedores com camada gratuita via API + 1 modelo local).
+
+    IMPORTANTE: limites, modelos e políticas de treino abaixo são PLACEHOLDERS (`verified=False`)
+    a conferir na documentação oficial atual de cada provedor.
+    """
+    return OsquestreisConfig(
+        workspace="workspace",
+        state_dir=".osquestreis",
+        max_parallel=3,
+        max_review_rounds=2,
+        providers=[
+            ProviderConfig(
+                name="gemini_free",
+                type="gemini",
+                api_key_env="GEMINI_API_KEY",
+                camada="gratuita",
+                treina_com_seus_dados="desconhecido",
+                allowed_sensitivities=[DataSensitivity.PUBLICO],
+                max_concurrency=2,
+                safety_reserve_pct=10.0,
+                priority=1,
+                models=[
+                    ModelConfig(
+                        id="gemini-2.5-flash",
+                        capabilities=ModelCapabilities(
+                            context_window=1_000_000,
+                            tier=QualityTier.A,
+                            camada="gratuita",
+                            treina_com_seus_dados="desconhecido",
+                            pricing_verified=False,
+                        ),
+                    )
+                ],
+                quota_windows=[
+                    QuotaWindowConfig(
+                        name="diaria",
+                        period="day",
+                        token_limit=250_000,
+                        request_limit=500,
+                        confidence=ConfidenceLevel.MANUAL,
+                        verified=False,
+                    )
+                ],
+            ),
+            ProviderConfig(
+                name="groq_free",
+                type="openai_compat",
+                base_url="https://api.groq.com/openai/v1",
+                api_key_env="GROQ_API_KEY",
+                camada="gratuita",
+                treina_com_seus_dados="falso",
+                allowed_sensitivities=[DataSensitivity.PUBLICO, DataSensitivity.INTERNO],
+                max_concurrency=2,
+                safety_reserve_pct=10.0,
+                priority=2,
+                models=[
+                    ModelConfig(
+                        id="llama-3.3-70b-versatile",
+                        capabilities=ModelCapabilities(
+                            context_window=128_000,
+                            tier=QualityTier.B,
+                            camada="gratuita",
+                            treina_com_seus_dados="falso",
+                            pricing_verified=False,
+                        ),
+                    )
+                ],
+                quota_windows=[
+                    QuotaWindowConfig(
+                        name="diaria",
+                        period="day",
+                        token_limit=100_000,
+                        request_limit=1000,
+                        confidence=ConfidenceLevel.MANUAL,
+                        verified=False,
+                    )
+                ],
+            ),
+            ProviderConfig(
+                name="openrouter_free",
+                type="openai_compat",
+                base_url="https://openrouter.ai/api/v1",
+                api_key_env="OPENROUTER_API_KEY",
+                camada="gratuita",
+                treina_com_seus_dados="desconhecido",
+                allowed_sensitivities=[DataSensitivity.PUBLICO],
+                max_concurrency=2,
+                safety_reserve_pct=10.0,
+                priority=3,
+                models=[
+                    ModelConfig(
+                        id="meta-llama/llama-3.3-70b-instruct:free",
+                        capabilities=ModelCapabilities(
+                            context_window=128_000,
+                            tier=QualityTier.B,
+                            camada="gratuita",
+                            treina_com_seus_dados="desconhecido",
+                            pricing_verified=False,
+                        ),
+                    )
+                ],
+                quota_windows=[
+                    QuotaWindowConfig(
+                        name="diaria",
+                        period="day",
+                        token_limit=100_000,
+                        request_limit=200,
+                        confidence=ConfidenceLevel.MANUAL,
+                        verified=False,
+                    )
+                ],
+            ),
+            ProviderConfig(
+                name="ollama_local",
+                type="ollama",
+                base_url="http://127.0.0.1:11434",
+                is_local=True,
+                camada="local",
+                treina_com_seus_dados="falso",
+                allowed_sensitivities=[
+                    DataSensitivity.PUBLICO,
+                    DataSensitivity.INTERNO,
+                    DataSensitivity.CONFIDENCIAL,
+                ],
+                max_concurrency=2,
+                safety_reserve_pct=0.0,
+                priority=4,
+                models=[
+                    ModelConfig(
+                        id="llama3.1",
+                        capabilities=ModelCapabilities(
+                            context_window=128_000,
+                            tier=QualityTier.B,
+                            camada="local",
+                            treina_com_seus_dados="falso",
+                            pricing_verified=True,
+                        ),
+                    )
+                ],
+                quota_windows=[
+                    QuotaWindowConfig(
+                        name="local",
+                        period="day",
+                        token_limit=None,
+                        confidence=ConfidenceLevel.EXATO,
+                        verified=True,
+                    )
+                ],
+            ),
+        ],
+        scheduler=SchedulerConfig(strategy="somente-gratuito"),
+        free_mode=FreeModeConfig(
+            enabled=True,
+            fallback_chain=["gemini_free", "groq_free", "openrouter_free", "ollama_local"],
+            on_exhausted="esperar-renovacao",
+            use_local_fallback=True,
+            paid_confirmed=False,
+        ),
+        agents=default_agents_config(),
+        policies=PoliciesConfig(),
+        dashboard=DashboardConfig(),
+        budget=BudgetConfig(paid_budget_usd=0.0),
+    )
+
+
 def build_demo_config() -> OsquestreisConfig:
     """Configuração 100% offline com provedores falsos para demonstração sem chaves."""
     cfg = build_default_config()
     for p in cfg.providers:
         p.type = "fake"
         p.api_key_env = None
+        if not p.is_local:
+            p.camada = "gratuita"
+            p.treina_com_seus_dados = "falso"
+        else:
+            p.camada = "local"
+            p.treina_com_seus_dados = "falso"
+    cfg.free_mode = FreeModeConfig(
+        enabled=True,
+        fallback_chain=[p.name for p in cfg.providers],
+        on_exhausted="esperar-renovacao",
+        use_local_fallback=True,
+        paid_confirmed=False,
+    )
     cfg.policies.approve_mode = "auto"
     return cfg

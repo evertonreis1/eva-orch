@@ -3,6 +3,7 @@ from __future__ import annotations
 
 import sqlite3
 import threading
+import uuid
 from datetime import datetime, timedelta, timezone, tzinfo
 from pathlib import Path
 from typing import Callable, Dict, List, Optional, Tuple
@@ -146,6 +147,7 @@ class QuotaTracker:
         self._rate_limits: Dict[str, RateLimitInfo] = {}
         self._exhausted_until: Dict[str, datetime] = {}
         self._reconciled_used: Dict[Tuple[str, str, str], Tuple[int, ConfidenceLevel]] = {}
+        self._reservations: Dict[str, Tuple[str, int]] = {}  # reservation_id -> (provider, reserved_tokens)
 
         if self.db_path != ":memory:":
             Path(self.db_path).parent.mkdir(parents=True, exist_ok=True)
@@ -528,8 +530,27 @@ class QuotaTracker:
                 )
             return out
 
+    def _reserved_tokens_for(self, provider: str) -> int:
+        return sum(toks for prov, toks in self._reservations.values() if prov == provider)
+
+    def try_reserve(self, provider: str, estimated_tokens: int) -> Optional[str]:
+        """Reserva atomicamente tokens estimados antes da chamada para evitar gasto duplo sob concorrência."""
+        with self._lock:
+            ok, _ = self.has_headroom(provider, estimated_tokens)
+            if not ok:
+                return None
+            rid = uuid.uuid4().hex
+            self._reservations[rid] = (provider, max(0, estimated_tokens))
+            return rid
+
+    def release_reservation(self, reservation_id: Optional[str]) -> None:
+        if not reservation_id:
+            return
+        with self._lock:
+            self._reservations.pop(reservation_id, None)
+
     def has_headroom(self, provider: str, estimated_tokens: int = 0) -> Tuple[bool, Optional[str]]:
-        """Verifica se há folga acima da reserva de segurança em todas as janelas do provedor."""
+        """Verifica se há folga acima da reserva de segurança em todas as janelas (considerando reservas ativas)."""
         now = self.clock.now()
         with self._lock:
             until = self._exhausted_until.get(provider)
@@ -537,15 +558,70 @@ class QuotaTracker:
                 if now < until:
                     return False, f"cota esgotada até {until.isoformat()}"
                 del self._exhausted_until[provider]
+            in_flight = self._reserved_tokens_for(provider)
+            needed = estimated_tokens + in_flight
             for ws in self.get_provider_windows(provider):
                 if ws.exhausted:
                     return False, f"janela '{ws.window_name}' atingiu a reserva de segurança ({ws.used_pct:.1f}%)"
-                if ws.usable_remaining_tokens is not None and estimated_tokens > ws.usable_remaining_tokens:
+                if ws.usable_remaining_tokens is not None and needed > ws.usable_remaining_tokens:
                     return (
                         False,
-                        f"janela '{ws.window_name}' sem folga ({ws.usable_remaining_tokens} < {estimated_tokens} tokens)",
+                        f"janela '{ws.window_name}' sem folga ({ws.usable_remaining_tokens} < {needed} tokens c/ reservas)",
                     )
             return True, None
+
+    def total_paid_cost_usd(self) -> float:
+        """Retorna o custo acumulado em provedores de camada paga."""
+        with self._lock:
+            paid_names = [p.name for p in self._providers.values() if p.camada == "paga"]
+            if not paid_names:
+                return 0.0
+            placeholders = ",".join("?" for _ in paid_names)
+            row = self._conn.execute(
+                f"SELECT COALESCE(SUM(cost_usd), 0.0) AS c FROM usage_events WHERE provider IN ({placeholders})",
+                paid_names,
+            ).fetchone()
+            return float(row["c"]) if row else 0.0
+
+    def free_quota_summary(self) -> Dict[str, object]:
+        """Resumo de cotas gratuitas (diária, mensal, % aproveitada hoje e próxima renovação)."""
+        with self._lock:
+            free_providers = [p for p in self._providers.values() if p.camada == "gratuita"]
+            daily_used = 0
+            daily_limit = 0
+            monthly_used = 0
+            monthly_limit = 0
+            items = []
+            for p in free_providers:
+                wins = self.get_provider_windows(p.name)
+                for ws in wins:
+                    if ws.limit_tokens:
+                        if ws.period in ("minute", "hour", "day"):
+                            daily_used += ws.used_tokens
+                            daily_limit += ws.limit_tokens
+                        elif ws.period in ("week", "month"):
+                            monthly_used += ws.used_tokens
+                            monthly_limit += ws.limit_tokens
+                items.append(
+                    {
+                        "provider": p.name,
+                        "treina_com_seus_dados": p.treina_com_seus_dados,
+                        "windows": [w.model_dump(mode="json") for w in wins],
+                    }
+                )
+            pct_today = round((daily_used / daily_limit) * 100.0, 2) if daily_limit > 0 else 0.0
+            nxt = self.next_reset_at([p.name for p in free_providers])
+            return {
+                "daily_used_tokens": daily_used,
+                "daily_limit_tokens": daily_limit,
+                "daily_remaining_tokens": max(0, daily_limit - daily_used),
+                "daily_utilization_pct": pct_today,
+                "monthly_used_tokens": monthly_used,
+                "monthly_limit_tokens": monthly_limit,
+                "next_reset_at": nxt.isoformat() if nxt else None,
+                "confidence": ConfidenceLevel.ESTIMADO.value,
+                "providers": items,
+            }
 
     def next_reset_at(self, providers: Optional[List[str]] = None) -> Optional[datetime]:
         """Retorna o horário mais próximo de renovação de cota entre os provedores informados."""

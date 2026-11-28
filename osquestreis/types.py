@@ -159,6 +159,8 @@ class ModelCapabilities(BaseModel):
     cost_output_per_1m: float = 0.0
     typical_latency_ms: float = 1500.0
     pricing_verified: bool = False  # True somente quando conferido na doc oficial
+    camada: Literal["gratuita", "paga", "local"] = "paga"
+    treina_com_seus_dados: Literal["verdadeiro", "falso", "desconhecido"] = "desconhecido"
 
 
 class QuotaInfo(BaseModel):

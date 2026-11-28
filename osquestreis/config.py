@@ -40,6 +40,9 @@ class ProviderConfig(BaseModel):
     keyring_service: Optional[str] = None
     base_url: Optional[str] = None
     is_local: bool = False
+    camada: Literal["gratuita", "paga", "local"] = "paga"
+    treina_com_seus_dados: Literal["verdadeiro", "falso", "desconhecido"] = "desconhecido"
+    permite_varias_chaves: bool = False  # padrão False: proíbe múltiplas chaves do mesmo provedor sem opt-in
     allowed_sensitivities: List[DataSensitivity] = Field(
         default_factory=lambda: [DataSensitivity.PUBLICO, DataSensitivity.INTERNO]
     )
@@ -51,6 +54,12 @@ class ProviderConfig(BaseModel):
     models: List[ModelConfig] = Field(default_factory=list)
     quota_windows: List[QuotaWindowConfig] = Field(default_factory=list)
     extra: Dict[str, Any] = Field(default_factory=dict)
+
+    def trains_on_user_data(self) -> bool:
+        """Desconhecido conta como 'treina' por segurança (exceto modelos locais)."""
+        if self.is_local or self.camada == "local":
+            return False
+        return self.treina_com_seus_dados != "falso"
 
     def resolve_api_key(self) -> Optional[str]:
         """Lê a chave de variável de ambiente ou keyring do sistema. Nunca logar o retorno."""
@@ -84,9 +93,21 @@ class TimeRotationSlot(BaseModel):
     duration_minutes: int = 60
 
 
+class FreeModeConfig(BaseModel):
+    """Configuração do modo gratuito (cadeia de camadas gratuitas + fallback local)."""
+
+    enabled: bool = False
+    fallback_chain: List[str] = Field(default_factory=list)
+    on_exhausted: Literal["esperar-renovacao", "usar-local", "pausar-e-avisar"] = "esperar-renovacao"
+    use_local_fallback: bool = True
+    paid_confirmed: bool = False  # nunca migrar para pago sem confirmação explícita
+
+
 class SchedulerConfig(BaseModel):
     strategy: Literal[
         "aproveitar-cota",
+        "somente-gratuito",
+        "gratuito-depois-pago",
         "rodizio-por-tempo",
         "rodizio-ponderado",
         "prioridade-com-fallback",
@@ -150,6 +171,7 @@ class BudgetConfig(BaseModel):
     max_calls: int = 100
     max_seconds: float = 1800.0
     max_cost_usd: Optional[float] = None
+    paid_budget_usd: float = 0.0  # teto pago padrão zero (exige opt-in para camada paga no modo gratuito)
     max_replan_attempts: int = 1
 
 
@@ -162,6 +184,7 @@ class OsquestreisConfig(BaseModel):
     tools_module: Optional[str] = None
     providers: List[ProviderConfig] = Field(default_factory=list)
     scheduler: SchedulerConfig = Field(default_factory=SchedulerConfig)
+    free_mode: FreeModeConfig = Field(default_factory=FreeModeConfig)
     agents: List[AgentConfig] = Field(default_factory=list)
     policies: PoliciesConfig = Field(default_factory=PoliciesConfig)
     dashboard: DashboardConfig = Field(default_factory=DashboardConfig)
@@ -169,10 +192,29 @@ class OsquestreisConfig(BaseModel):
 
     @field_validator("providers")
     @classmethod
-    def _unique_provider_names(cls, v: List[ProviderConfig]) -> List[ProviderConfig]:
+    def _validate_providers_compliance(cls, v: List[ProviderConfig]) -> List[ProviderConfig]:
         names = [p.name for p in v]
         if len(names) != len(set(names)):
             raise ValueError("Nomes de provedores duplicados na configuração.")
+
+        # Regra de conformidade: recusa múltiplas chaves/instâncias do mesmo provedor em nuvem
+        # enquanto `permite_varias_chaves` for False.
+        by_identity: Dict[str, List[ProviderConfig]] = {}
+        for p in v:
+            if p.is_local or p.type == "fake":
+                continue
+            ident = f"openai_compat:{(p.base_url or '').rstrip('/').lower()}" if p.type == "openai_compat" else p.type.lower()
+            by_identity.setdefault(ident, []).append(p)
+
+        for ident, group in by_identity.items():
+            if len(group) > 1 and not all(p.permite_varias_chaves for p in group):
+                offenders = ", ".join(p.name for p in group)
+                raise ValueError(
+                    f"Configuração recusada por conformidade: múltiplas entradas/chaves para o mesmo provedor "
+                    f"'{ident}' ({offenders}) com 'permite_varias_chaves=false'. "
+                    "O rodízio deve ser entre provedores diferentes. Ative 'permite_varias_chaves: true' "
+                    "somente se você confirmou nos termos do provedor que projetos/chaves separados são permitidos."
+                )
         return v
 
     @classmethod
