@@ -5,8 +5,8 @@ Obrigado pelo interesse em contribuir! Este projeto é open source sob a licenç
 ## Como começar
 
 ```bash
-git clone https://github.com/evertonreis1/osquestreis.git
-cd osquestreis
+git clone https://github.com/evertonreis1/eva-orch.git
+cd eva-orch
 pip install -e ".[dev]"
 pytest
 ```

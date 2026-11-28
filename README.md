@@ -1,6 +1,6 @@
-# osquestreis
+# eva-orch
 
-Orquestrador de agentes de IA multi-provedor em Python. Planeja objetivos em grafos de tarefas paralelas (DAG), delega cada etapa a agentes especializados, rastreia uso e cotas por janela em SQLite, alterna dinamicamente entre provedores oficiais e modelos locais com failover transparente, e expõe o estado operacional em um painel web local em tempo real.
+Orquestrador de agentes de IA multi-provedor em Python (pacote `osquestreis`). Planeja objetivos em grafos de tarefas paralelas (DAG), delega cada etapa a agentes especializados, rastreia uso e cotas por janela em SQLite, alterna dinamicamente entre provedores oficiais e modelos locais com failover transparente, e expõe o estado operacional em um painel web local em tempo real.
 
 ## Arquitetura
 
@@ -37,8 +37,8 @@ flowchart TD
 Requer Python 3.10+.
 
 ```bash
-git clone https://github.com/evertonreis1/osquestreis.git
-cd osquestreis
+git clone https://github.com/evertonreis1/eva-orch.git
+cd eva-orch
 
 pip install -e .                  # nucleo + Ollama + OpenAI-compat + painel web
 pip install -e ".[anthropic]"     # SDK oficial Anthropic
