@@ -1,0 +1,123 @@
+<!doctype html>
+<html lang="pt-BR" data-theme="dark">
+<head>
+  <meta charset="utf-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1" />
+  <title>osquestreis — Painel de Orquestração Multi-Provedor</title>
+  <link rel="stylesheet" href="/static/styles.css" />
+</head>
+<body>
+  <header class="topbar">
+    <div class="brand">
+      <h1>osquestreis</h1>
+      <span id="live-pill" class="pill ok">SSE Conectado</span>
+      <span id="strategy-pill" class="pill">estratégia: ...</span>
+    </div>
+    <div class="top-actions">
+      <button id="btn-refresh" class="btn">Atualizar</button>
+      <button id="btn-theme" class="btn">Tema Claro/Escuro</button>
+    </div>
+  </header>
+
+  <nav class="tabs" id="tabs">
+    <button class="tab active" data-tab="overview">1. Visão Geral</button>
+    <button class="tab" data-tab="agents">2. Agentes</button>
+    <button class="tab" data-tab="timeline">3. Linha do Tempo</button>
+    <button class="tab" data-tab="runs">4. Execução & DAG</button>
+    <button class="tab" data-tab="costs">5. Custos & Consumo</button>
+    <button class="tab" data-tab="config">6. Configuração</button>
+    <button class="tab" data-tab="alerts">7. Alertas & Log</button>
+  </nav>
+
+  <main class="container">
+    <section id="tab-overview" class="panel active">
+      <div class="section-head">
+        <h2>Provedores, Cotas e Saúde</h2>
+        <div class="quick-run">
+          <input id="quick-objective" type="text" placeholder="Digite um objetivo para executar ou simular..." />
+          <button id="btn-dry-run" class="btn">Simular (Dry-Run)</button>
+          <button id="btn-run" class="btn primary">Executar</button>
+        </div>
+      </div>
+      <div id="quick-run-result" class="notice hidden"></div>
+      <div id="providers-grid" class="grid"></div>
+    </section>
+
+    <section id="tab-agents" class="panel">
+      <h2>Agentes em Tempo Real & Decisões do Agendador</h2>
+      <div id="active-tasks" class="card-list"></div>
+      <h3>Agentes Configurados</h3>
+      <div id="agents-list" class="grid"></div>
+      <h3>Últimas Decisões (clique para ver pontuação dos candidatos)</h3>
+      <div id="decisions-list" class="list"></div>
+    </section>
+
+    <section id="tab-timeline" class="panel">
+      <div class="section-head">
+        <h2>Linha do Tempo de Rodízio e Failovers</h2>
+        <label>Zoom: <input id="timeline-zoom" type="range" min="1" max="5" value="2" /></label>
+      </div>
+      <div id="timeline-bar" class="timeline-bar"></div>
+      <div id="timeline-log" class="list"></div>
+    </section>
+
+    <section id="tab-runs" class="panel">
+      <h2>Execuções, Grafo (DAG) e Exportação de Relatório</h2>
+      <div id="runs-list" class="list"></div>
+      <div id="run-detail" class="card hidden"></div>
+    </section>
+
+    <section id="tab-costs" class="panel">
+      <h2>Custos e Consumo por Provedor e Agente</h2>
+      <p class="muted">Todos os custos carregam selo de confiança (valores não verificados na documentação oficial são estimativas).</p>
+      <div class="grid two-col">
+        <div class="card"><h3>Por Provedor</h3><div id="chart-providers"></div></div>
+        <div class="card"><h3>Por Agente</h3><div id="chart-agents"></div></div>
+      </div>
+    </section>
+
+    <section id="tab-config" class="panel">
+      <h2>Configuração com Pré-visualização (Modo Sombra)</h2>
+      <div class="card form-card">
+        <label>Estratégia do Agendador:
+          <select id="cfg-strategy">
+            <option value="aproveitar-cota">aproveitar-cota (use-it-or-lose-it)</option>
+            <option value="rodizio-por-tempo">rodizio-por-tempo</option>
+            <option value="rodizio-ponderado">rodizio-ponderado</option>
+            <option value="prioridade-com-fallback">prioridade-com-fallback</option>
+            <option value="menor-custo">menor-custo</option>
+            <option value="melhor-qualidade">melhor-qualidade</option>
+            <option value="fixo">fixo</option>
+          </select>
+        </label>
+        <label>Modo de Aprovação (Humano no Circuito):
+          <select id="cfg-approve">
+            <option value="confirmar-acoes-perigosas">confirmar-acoes-perigosas (padrão)</option>
+            <option value="auto">auto</option>
+            <option value="confirmar-tudo">confirmar-tudo</option>
+          </select>
+        </label>
+        <label class="checkbox">
+          <input id="cfg-degrade" type="checkbox" /> Permitir degradação explícita abaixo do tier mínimo
+        </label>
+        <div class="btn-row">
+          <button id="btn-cfg-preview" class="btn">Pré-visualizar (Modo Sombra)</button>
+          <button id="btn-cfg-save" class="btn primary">Salvar Configuração</button>
+        </div>
+        <pre id="cfg-preview-out" class="code hidden"></pre>
+      </div>
+    </section>
+
+    <section id="tab-alerts" class="panel">
+      <h2>Alertas (70/85/95%) e Log de Eventos</h2>
+      <div id="alerts-list" class="list"></div>
+      <h3>Eventos Recentes</h3>
+      <input id="log-filter" type="text" placeholder="Filtrar eventos por texto ou tipo..." />
+      <div id="events-list" class="list"></div>
+    </section>
+  </main>
+
+  <script>window.__OSQUESTREIS_TOKEN__ = "__OSQUESTREIS_TOKEN__";</script>
+  <script src="/static/app.js"></script>
+</body>
+</html>

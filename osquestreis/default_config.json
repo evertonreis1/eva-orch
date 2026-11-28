@@ -1,0 +1,261 @@
+{
+  "_aviso_conformidade": "Preços, limites e nomes de modelos abaixo são PLACEHOLDERS (verified=false). Confira a documentação oficial de cada provedor e use apenas chaves próprias via variáveis de ambiente.",
+  "workspace": "workspace",
+  "state_dir": ".osquestreis",
+  "max_parallel": 4,
+  "max_review_rounds": 2,
+  "providers": [
+    {
+      "name": "anthropic",
+      "type": "anthropic",
+      "enabled": true,
+      "api_key_env": "ANTHROPIC_API_KEY",
+      "is_local": false,
+      "allowed_sensitivities": ["publico", "interno"],
+      "max_concurrency": 3,
+      "safety_reserve_pct": 10.0,
+      "priority": 1,
+      "weight": 1.0,
+      "models": [
+        {
+          "id": "claude-sonnet-4-20250514",
+          "capabilities": {
+            "context_window": 200000,
+            "supports_tools": true,
+            "supports_vision": true,
+            "supports_structured_output": true,
+            "supports_streaming": true,
+            "tier": "A",
+            "cost_input_per_1m": 3.0,
+            "cost_output_per_1m": 15.0,
+            "typical_latency_ms": 1800.0,
+            "pricing_verified": false
+          }
+        }
+      ],
+      "quota_windows": [
+        {
+          "name": "diaria",
+          "period": "day",
+          "reset_hour": 0,
+          "timezone": "UTC",
+          "token_limit": 500000,
+          "confidence": "manual",
+          "verified": false
+        }
+      ]
+    },
+    {
+      "name": "openai",
+      "type": "openai",
+      "enabled": true,
+      "api_key_env": "OPENAI_API_KEY",
+      "is_local": false,
+      "allowed_sensitivities": ["publico", "interno"],
+      "max_concurrency": 4,
+      "safety_reserve_pct": 10.0,
+      "priority": 2,
+      "weight": 1.0,
+      "models": [
+        {
+          "id": "gpt-4.1-mini",
+          "capabilities": {
+            "context_window": 128000,
+            "supports_tools": true,
+            "supports_vision": true,
+            "supports_structured_output": true,
+            "supports_streaming": true,
+            "tier": "B",
+            "cost_input_per_1m": 0.4,
+            "cost_output_per_1m": 1.6,
+            "typical_latency_ms": 1200.0,
+            "pricing_verified": false
+          }
+        }
+      ],
+      "quota_windows": [
+        {
+          "name": "horaria",
+          "period": "hour",
+          "reset_hour": 0,
+          "timezone": "UTC",
+          "token_limit": 200000,
+          "confidence": "manual",
+          "verified": false
+        }
+      ]
+    },
+    {
+      "name": "gemini",
+      "type": "gemini",
+      "enabled": true,
+      "api_key_env": "GEMINI_API_KEY",
+      "is_local": false,
+      "allowed_sensitivities": ["publico", "interno"],
+      "max_concurrency": 4,
+      "safety_reserve_pct": 10.0,
+      "priority": 3,
+      "weight": 1.0,
+      "models": [
+        {
+          "id": "gemini-2.5-flash",
+          "capabilities": {
+            "context_window": 1000000,
+            "supports_tools": true,
+            "supports_vision": true,
+            "supports_structured_output": true,
+            "supports_streaming": true,
+            "tier": "A",
+            "cost_input_per_1m": 0.15,
+            "cost_output_per_1m": 0.6,
+            "typical_latency_ms": 1100.0,
+            "pricing_verified": false
+          }
+        }
+      ],
+      "quota_windows": [
+        {
+          "name": "diaria",
+          "period": "day",
+          "reset_hour": 0,
+          "timezone": "UTC",
+          "token_limit": 1000000,
+          "confidence": "manual",
+          "verified": false
+        }
+      ]
+    },
+    {
+      "name": "ollama_local",
+      "type": "ollama",
+      "enabled": true,
+      "base_url": "http://127.0.0.1:11434",
+      "is_local": true,
+      "allowed_sensitivities": ["publico", "interno", "confidencial"],
+      "max_concurrency": 2,
+      "safety_reserve_pct": 0.0,
+      "priority": 4,
+      "weight": 0.5,
+      "models": [
+        {
+          "id": "llama3.1",
+          "capabilities": {
+            "context_window": 128000,
+            "supports_tools": true,
+            "supports_vision": false,
+            "supports_structured_output": true,
+            "supports_streaming": true,
+            "tier": "B",
+            "cost_input_per_1m": 0.0,
+            "cost_output_per_1m": 0.0,
+            "typical_latency_ms": 2500.0,
+            "pricing_verified": true
+          }
+        }
+      ],
+      "quota_windows": [
+        {
+          "name": "local",
+          "period": "day",
+          "token_limit": null,
+          "confidence": "exato",
+          "verified": true
+        }
+      ]
+    }
+  ],
+  "scheduler": {
+    "strategy": "aproveitar-cota",
+    "time_rotation": [
+      { "provider": "gemini", "duration_minutes": 60 },
+      { "provider": "openai", "duration_minutes": 60 },
+      { "provider": "anthropic", "duration_minutes": 60 }
+    ],
+    "allow_quality_degradation": false,
+    "planner_min_tier": "A",
+    "reviewer_min_tier": "A",
+    "consolidator_min_tier": "B",
+    "prefer_different_reviewer_provider": true
+  },
+  "agents": [
+    {
+      "name": "pesquisador",
+      "description": "Levanta fatos, requisitos, alternativas técnicas, prós e contras e riscos.",
+      "system": "Papel: Pesquisador técnico sênior. Separe FATOS de SUPOSIÇÕES, diga quando não souber e nunca invente dados.",
+      "min_tier": "B",
+      "tools": ["list_files", "read_file"],
+      "max_tokens": 2500
+    },
+    {
+      "name": "arquiteto",
+      "description": "Projeta arquitetura de sistemas, contratos de API, modelagem de dados e trade-offs.",
+      "system": "Papel: Arquiteto de software sênior. Proponha soluções simples, modulares e seguras, explicitando trade-offs.",
+      "min_tier": "A",
+      "tools": ["list_files", "read_file"],
+      "max_tokens": 3000
+    },
+    {
+      "name": "programador",
+      "description": "Implementa e testa código limpo e tipado no workspace usando ferramentas.",
+      "system": "Papel: Engenheiro de software sênior. Salve com write_file, teste com run_python e nunca afirme ter testado o que não rodou.",
+      "min_tier": "B",
+      "tools": ["list_files", "read_file", "write_file", "run_python"],
+      "reviewed_by": "revisor",
+      "max_tokens": 4000
+    },
+    {
+      "name": "testador",
+      "description": "Cria e executa testes automatizados, casos de borda e regressões.",
+      "system": "Papel: Engenheiro de QA sênior. Execute testes reais e reporte falhas honestamente.",
+      "min_tier": "B",
+      "tools": ["list_files", "read_file", "write_file", "run_python"],
+      "max_tokens": 3000
+    },
+    {
+      "name": "revisor",
+      "description": "Revisa criticamente entregas usando rubrica estruturada.",
+      "system": "Papel: Revisor técnico. Avalie corretude, segurança, clareza e honestidade. Responda em JSON com aprovado, nota, resumo e problemas.",
+      "min_tier": "A",
+      "tools": ["list_files", "read_file"],
+      "max_tokens": 2000
+    },
+    {
+      "name": "redator",
+      "description": "Produz documentação técnica, tutoriais e relatórios claros em português.",
+      "system": "Papel: Redator técnico sênior. Documente apenas o que foi verificado e explicite limitações.",
+      "min_tier": "B",
+      "tools": ["list_files", "read_file", "write_file"],
+      "max_tokens": 3000
+    },
+    {
+      "name": "analista",
+      "description": "Analisa dados, métricas, custos e gargalos com selo de confiança.",
+      "system": "Papel: Analista de dados sênior. Informe sempre se cada número é exato, da API, estimado ou manual.",
+      "min_tier": "B",
+      "tools": ["list_files", "read_file", "run_python"],
+      "max_tokens": 2500
+    }
+  ],
+  "policies": {
+    "approve_mode": "confirmar-acoes-perigosas",
+    "dangerous_tools": ["run_python", "write_file"],
+    "sandbox_timeout_seconds": 30,
+    "sandbox_memory_mb": 512,
+    "sandbox_use_container": false,
+    "sandbox_network_enabled": false,
+    "redact_secrets": true,
+    "allow_multi_key_same_provider": false
+  },
+  "dashboard": {
+    "host": "127.0.0.1",
+    "port": 8765,
+    "token": null
+  },
+  "budget": {
+    "max_steps": 25,
+    "max_calls": 100,
+    "max_seconds": 1800.0,
+    "max_cost_usd": null,
+    "max_replan_attempts": 1
+  }
+}
