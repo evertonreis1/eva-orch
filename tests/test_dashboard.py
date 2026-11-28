@@ -29,6 +29,7 @@ def test_dashboard_auth_and_static_smoke(tmp_path):
         html = client.get("/")
         assert html.status_code == 200
         assert "eva-orch" in html.text
+        assert 'window.__EVA_ORCH_TOKEN__ = "tok-teste-123"' in html.text
         assert "Linha do Tempo" in html.text
         assert client.get("/static/app.js").status_code == 200
         assert client.get("/static/styles.css").status_code == 200

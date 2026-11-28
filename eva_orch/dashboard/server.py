@@ -105,7 +105,7 @@ def create_dashboard_app(
             return "<h1>eva-orch dashboard</h1>"
         content = html_path.read_text(encoding="utf-8")
         # Injeta token localmente (servidor escuta apenas 127.0.0.1 por padrão)
-        return content.replace("__EVA_ORCH_TOKEN__", api_token)
+        return content.replace("__EVA_TOKEN_PLACEHOLDER__", api_token)
 
     @app.get("/api/health")
     async def api_health() -> Dict[str, Any]:
