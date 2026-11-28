@@ -7,9 +7,9 @@ from .config import (
     AgentConfig,
     BudgetConfig,
     DashboardConfig,
+    EvaOrchConfig,
     FreeModeConfig,
     ModelConfig,
-    OsquestreisConfig,
     PoliciesConfig,
     ProviderConfig,
     QuotaWindowConfig,
@@ -138,15 +138,15 @@ def default_agents_config() -> List[AgentConfig]:
     ]
 
 
-def build_default_config() -> OsquestreisConfig:
+def build_default_config() -> EvaOrchConfig:
     """Perfil de exemplo: uso pessoal com 3 provedores em nuvem + 1 modelo local.
 
     IMPORTANTE: nomes de modelos, preços e limites abaixo são PLACEHOLDERS
     (`pricing_verified=False`, `verified=False`) a conferir na documentação oficial de cada provedor.
     """
-    return OsquestreisConfig(
+    return EvaOrchConfig(
         workspace="workspace",
-        state_dir=".osquestreis",
+        state_dir=".eva-orch",
         max_parallel=4,
         max_review_rounds=2,
         providers=[
@@ -307,15 +307,15 @@ def build_default_config() -> OsquestreisConfig:
     )
 
 
-def build_free_profile_config() -> OsquestreisConfig:
+def build_free_profile_config() -> EvaOrchConfig:
     """Perfil de exemplo: uso pessoal gratuito (3 provedores com camada gratuita via API + 1 modelo local).
 
     IMPORTANTE: limites, modelos e políticas de treino abaixo são PLACEHOLDERS (`verified=False`)
     a conferir na documentação oficial atual de cada provedor.
     """
-    return OsquestreisConfig(
+    return EvaOrchConfig(
         workspace="workspace",
-        state_dir=".osquestreis",
+        state_dir=".eva-orch",
         max_parallel=3,
         max_review_rounds=2,
         providers=[
@@ -473,7 +473,7 @@ def build_free_profile_config() -> OsquestreisConfig:
     )
 
 
-def build_demo_config() -> OsquestreisConfig:
+def build_demo_config() -> EvaOrchConfig:
     """Configuração 100% offline com provedores falsos para demonstração sem chaves."""
     cfg = build_default_config()
     for p in cfg.providers:

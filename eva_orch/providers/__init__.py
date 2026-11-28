@@ -1,4 +1,4 @@
-"""Adaptadores de provedores do osquestreis."""
+"""Adaptadores de provedores do eva-orch."""
 from .anthropic_adapter import AnthropicAdapter
 from .base import (
     ProviderAdapter,

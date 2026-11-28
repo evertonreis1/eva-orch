@@ -181,7 +181,7 @@ class AnthropicAdapter:
             except ImportError as exc:
                 raise ProviderError(
                     self.name,
-                    "SDK da Anthropic não instalado. Instale com: pip install 'osquestreis[anthropic]'",
+                    "SDK da Anthropic não instalado. Instale com: pip install 'eva-orch[anthropic]'",
                 ) from exc
             api_key = self.config.resolve_api_key()
             if not api_key:

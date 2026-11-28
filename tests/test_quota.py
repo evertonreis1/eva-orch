@@ -3,9 +3,9 @@ from __future__ import annotations
 
 from datetime import datetime, timezone
 
-from osquestreis.config import ModelConfig, ProviderConfig, QuotaWindowConfig
-from osquestreis.quota import FakeClock, QuotaTracker
-from osquestreis.types import ConfidenceLevel, ModelCapabilities, TokenUsage
+from eva_orch.config import ModelConfig, ProviderConfig, QuotaWindowConfig
+from eva_orch.quota import FakeClock, QuotaTracker
+from eva_orch.types import ConfidenceLevel, ModelCapabilities, TokenUsage
 
 
 def _make_provider(name: str = "p1", limit: int = 1000, reserve: float = 10.0) -> ProviderConfig:

@@ -88,7 +88,7 @@ def mcp_tool_adapter(
     *,
     dangerous: bool = False,
 ) -> Tool:
-    """Encapsula uma ferramenta externa de um servidor MCP como Tool do osquestreis."""
+    """Encapsula uma ferramenta externa de um servidor MCP como Tool do eva-orch."""
 
     def _call(**kwargs: Any) -> Any:
         return invoker(name, kwargs)

@@ -1,15 +1,15 @@
-"""Erros normalizados do osquestreis."""
+"""Erros normalizados do eva-orch."""
 from __future__ import annotations
 
 from datetime import datetime
 from typing import Dict, List, Optional
 
 
-class OsquestreisError(Exception):
+class EvaOrchError(Exception):
     """Erro base do framework."""
 
 
-class ProviderError(OsquestreisError):
+class ProviderError(EvaOrchError):
     """Erro normalizado vindo de um adaptador de provedor."""
 
     def __init__(
@@ -97,7 +97,7 @@ class ContentBlockedError(ProviderError):
         super().__init__(provider, message, retryable=False, status_code=400)
 
 
-class NoAvailableProviderError(OsquestreisError):
+class NoAvailableProviderError(EvaOrchError):
     """Nenhum provedor elegível disponível no momento."""
 
     def __init__(
@@ -112,7 +112,7 @@ class NoAvailableProviderError(OsquestreisError):
         self.reasons = reasons or {}
 
 
-class QualityDegradationError(OsquestreisError):
+class QualityDegradationError(EvaOrchError):
     """Restam apenas provedores abaixo do tier mínimo exigido."""
 
     def __init__(
@@ -127,9 +127,9 @@ class QualityDegradationError(OsquestreisError):
         self.available_tiers = available_tiers
 
 
-class BudgetExceededError(OsquestreisError):
+class BudgetExceededError(EvaOrchError):
     """Orçamento de chamadas, passos, tempo ou custo foi excedido."""
 
 
-class ApprovalDeniedError(OsquestreisError):
+class ApprovalDeniedError(EvaOrchError):
     """Ação perigosa foi recusada pelo controle humano-no-circuito."""

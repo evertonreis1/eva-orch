@@ -7,18 +7,18 @@ from datetime import datetime, timezone
 
 import pytest
 
-from osquestreis.agent import Agent
-from osquestreis.config import PoliciesConfig, QuotaWindowConfig, SchedulerConfig
-from osquestreis.defaults import build_demo_config
-from osquestreis.errors import ApprovalDeniedError, OsquestreisError
-from osquestreis.memory import StateStore
-from osquestreis.orchestrator import Orchestrator, Step
-from osquestreis.providers.fake import FakeScriptStep, make_fake_provider
-from osquestreis.quota import FakeClock, QuotaTracker
-from osquestreis.scheduler import ProviderScheduler
-from osquestreis.security import ApprovalGate, redact_obj, redact_text
-from osquestreis.tools import builtin_tools, tool
-from osquestreis.types import ToolUseBlock
+from eva_orch.agent import Agent
+from eva_orch.config import PoliciesConfig, QuotaWindowConfig, SchedulerConfig
+from eva_orch.defaults import build_demo_config
+from eva_orch.errors import ApprovalDeniedError, EvaOrchError
+from eva_orch.memory import StateStore
+from eva_orch.orchestrator import Orchestrator, Step
+from eva_orch.providers.fake import FakeScriptStep, make_fake_provider
+from eva_orch.quota import FakeClock, QuotaTracker
+from eva_orch.scheduler import ProviderScheduler
+from eva_orch.security import ApprovalGate, redact_obj, redact_text
+from eva_orch.tools import builtin_tools, tool
+from eva_orch.types import ToolUseBlock
 
 
 @pytest.mark.asyncio
@@ -127,7 +127,7 @@ async def test_all_quotas_exhausted_checkpoint_and_auto_resume(tmp_path):
 async def test_cross_provider_review_and_demo_config(tmp_path):
     cfg = build_demo_config()
     cfg.workspace = str(tmp_path / "ws")
-    cfg.state_dir = str(tmp_path / ".osquestreis")
+    cfg.state_dir = str(tmp_path / ".eva-orch")
     orq = Orchestrator.from_model_config(cfg, verbose=False)
 
     # Dry-run primeiro
@@ -147,7 +147,7 @@ async def test_cross_provider_review_and_demo_config(tmp_path):
 
 def test_dag_cycle_rejected_in_validation():
     orq = Orchestrator([Agent("a", "d", "s")], verbose=False)
-    with pytest.raises(OsquestreisError, match="circular"):
+    with pytest.raises(EvaOrchError, match="circular"):
         orq._validar(
             [
                 Step("s1", "a", "t1", ["s2"]),

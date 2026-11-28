@@ -4,15 +4,15 @@ from __future__ import annotations
 import httpx
 import pytest
 
-from osquestreis.config import ModelConfig, ProviderConfig
-from osquestreis.errors import (
+from eva_orch.config import ModelConfig, ProviderConfig
+from eva_orch.errors import (
     AuthError,
     ContentBlockedError,
     OverloadedError,
     QuotaExhaustedError,
     RateLimitedError,
 )
-from osquestreis.providers import (
+from eva_orch.providers import (
     FakeProvider,
     FakeScriptStep,
     OllamaAdapter,
@@ -21,19 +21,19 @@ from osquestreis.providers import (
     list_registered_providers,
     make_fake_provider,
 )
-from osquestreis.providers.anthropic_adapter import (
+from eva_orch.providers.anthropic_adapter import (
     parse_anthropic_rate_headers,
     to_anthropic_messages,
     to_anthropic_tools,
 )
-from osquestreis.providers.gemini_adapter import to_gemini_contents
-from osquestreis.providers.openai_adapter import (
+from eva_orch.providers.gemini_adapter import to_gemini_contents
+from eva_orch.providers.openai_adapter import (
     from_openai_dict,
     parse_openai_rate_headers,
     to_openai_messages,
     to_openai_tools,
 )
-from osquestreis.types import (
+from eva_orch.types import (
     CompletionRequest,
     ConfidenceLevel,
     ImageBlock,

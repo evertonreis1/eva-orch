@@ -22,11 +22,11 @@ ENV/
 .coverage
 htmlcov/
 
-# Estado local e workspace do osquestreis
-.osquestreis/
-.osquestreis_*/
+# Estado local e workspace do eva-orch
+.eva-orch/
+.eva-orch_*/
 workspace/
-osquestreis.json
+eva-orch.json
 
 # IDEs / SO
 .vscode/

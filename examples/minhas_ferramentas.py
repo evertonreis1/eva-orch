@@ -1,9 +1,9 @@
 """Ferramentas próprias.
 
-Referencie no osquestreis.json com:  "tools_module": "examples/minhas_ferramentas.py"
+Referencie no eva-orch.json com:  "tools_module": "examples/minhas_ferramentas.py"
 e use os nomes nas listas "tools" dos agentes.
 """
-from osquestreis import tool
+from eva_orch import tool
 
 
 @tool("Converte reais para dólares com a cotação informada.")

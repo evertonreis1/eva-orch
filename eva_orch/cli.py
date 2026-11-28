@@ -1,4 +1,4 @@
-"""Interface de linha de comando completa do osquestreis."""
+"""Interface de linha de comando completa do eva-orch."""
 from __future__ import annotations
 
 import argparse
@@ -10,10 +10,10 @@ import threading
 from pathlib import Path
 from typing import List, Optional
 
-from .config import OsquestreisConfig
+from .config import EvaOrchConfig
 from .dashboard import create_dashboard_app
 from .defaults import build_demo_config, build_free_profile_config
-from .errors import OsquestreisError
+from .errors import EvaOrchError
 from .orchestrator import Orchestrator
 from .reports import render_report_html, render_report_markdown
 from .types import ConfidenceLevel
@@ -31,7 +31,7 @@ def _load_orchestrator(
     if demo or not Path(config_path).exists() and demo:
         cfg = build_demo_config()
     else:
-        cfg = OsquestreisConfig.from_file(config_path)
+        cfg = EvaOrchConfig.from_file(config_path)
     if strategy:
         cfg.scheduler.strategy = strategy  # type: ignore[assignment]
     if approve_mode:
@@ -65,25 +65,25 @@ def _print_providers_table(orq: Orchestrator) -> None:
 
 
 def main(argv: Optional[List[str]] = None) -> int:
-    p = argparse.ArgumentParser(prog="osquestreis", description="Orquestrador multi-provedor de agentes de IA")
+    p = argparse.ArgumentParser(prog="eva-orch", description="Orquestrador multi-provedor de agentes de IA")
     sub = p.add_subparsers(dest="cmd", required=True)
 
     # init
-    s_init = sub.add_parser("init", help="cria osquestreis.json e workspace/ no diretório atual")
+    s_init = sub.add_parser("init", help="cria eva-orch.json e workspace/ no diretório atual")
     s_init.add_argument("--demo", action="store_true", help="cria configuração offline com provedores falsos (sem chaves)")
     s_init.add_argument("--free", action="store_true", help="cria perfil pessoal gratuito (3 provedores gratuitos + 1 local)")
-    s_init.add_argument("--force", action="store_true", help="sobrescreve osquestreis.json existente")
+    s_init.add_argument("--force", action="store_true", help="sobrescreve eva-orch.json existente")
 
     # providers
     s_prov = sub.add_parser("providers", help="lista, testa ou mostra status dos provedores")
     s_prov.add_argument("action", choices=["list", "status", "test"], nargs="?", default="status")
-    s_prov.add_argument("--config", default="osquestreis.json")
+    s_prov.add_argument("--config", default="eva-orch.json")
     s_prov.add_argument("--demo", action="store_true")
 
     # quota
     s_quota = sub.add_parser("quota", help="visualiza ou edita cotas configuradas")
     s_quota.add_argument("action", choices=["show", "set"], nargs="?", default="show")
-    s_quota.add_argument("--config", default="osquestreis.json")
+    s_quota.add_argument("--config", default="eva-orch.json")
     s_quota.add_argument("--demo", action="store_true")
     s_quota.add_argument("--provider")
     s_quota.add_argument("--window", default="diaria")
@@ -91,20 +91,20 @@ def main(argv: Optional[List[str]] = None) -> int:
 
     # agents
     s_ag = sub.add_parser("agents", help="lista os agentes configurados")
-    s_ag.add_argument("--config", default="osquestreis.json")
+    s_ag.add_argument("--config", default="eva-orch.json")
     s_ag.add_argument("--demo", action="store_true")
 
     # plan
     s_plan = sub.add_parser("plan", help="gera o plano (DAG) e simula o consumo nas cotas")
     s_plan.add_argument("objetivo")
-    s_plan.add_argument("--config", default="osquestreis.json")
+    s_plan.add_argument("--config", default="eva-orch.json")
     s_plan.add_argument("--demo", action="store_true")
     s_plan.add_argument("--strategy")
 
     # run
     s_run = sub.add_parser("run", help="executa um objetivo")
     s_run.add_argument("objetivo")
-    s_run.add_argument("--config", default="osquestreis.json")
+    s_run.add_argument("--config", default="eva-orch.json")
     s_run.add_argument("--mode", choices=["plan", "route", "pipeline"], default="plan")
     s_run.add_argument("--pipeline", help="agentes separados por vírgula (modo pipeline)")
     s_run.add_argument("--strategy")
@@ -121,13 +121,13 @@ def main(argv: Optional[List[str]] = None) -> int:
     # resume
     s_res = sub.add_parser("resume", help="retoma uma execução pausada a partir do checkpoint")
     s_res.add_argument("run_id")
-    s_res.add_argument("--config", default="osquestreis.json")
+    s_res.add_argument("--config", default="eva-orch.json")
     s_res.add_argument("--demo", action="store_true")
     s_res.add_argument("--auto-resume", action="store_true")
 
     # runs
     s_runs = sub.add_parser("runs", help="lista execuções salvas")
-    s_runs.add_argument("--config", default="osquestreis.json")
+    s_runs.add_argument("--config", default="eva-orch.json")
     s_runs.add_argument("--demo", action="store_true")
 
     # report
@@ -135,17 +135,17 @@ def main(argv: Optional[List[str]] = None) -> int:
     s_rep.add_argument("run_id")
     s_rep.add_argument("--format", choices=["md", "html"], default="md")
     s_rep.add_argument("--out", help="arquivo de saída opcional")
-    s_rep.add_argument("--config", default="osquestreis.json")
+    s_rep.add_argument("--config", default="eva-orch.json")
     s_rep.add_argument("--demo", action="store_true")
 
     # doctor
     s_doc = sub.add_parser("doctor", help="diagnóstico de chaves, conectividade, relógio, Ollama e permissões")
-    s_doc.add_argument("--config", default="osquestreis.json")
+    s_doc.add_argument("--config", default="eva-orch.json")
     s_doc.add_argument("--demo", action="store_true")
 
     # dashboard
     s_dash = sub.add_parser("dashboard", help="sobe o painel web local em tempo real")
-    s_dash.add_argument("--config", default="osquestreis.json")
+    s_dash.add_argument("--config", default="eva-orch.json")
     s_dash.add_argument("--host", default="127.0.0.1")
     s_dash.add_argument("--port", type=int, default=8765)
     s_dash.add_argument("--token")
@@ -154,24 +154,24 @@ def main(argv: Optional[List[str]] = None) -> int:
     a = p.parse_args(argv)
 
     if a.cmd == "init":
-        destino = Path("osquestreis.json")
+        destino = Path("eva-orch.json")
         if destino.exists() and not a.force:
-            print("osquestreis.json já existe; use --force para sobrescrever.")
+            print("eva-orch.json já existe; use --force para sobrescrever.")
         else:
             if a.demo:
                 build_demo_config().to_file(destino)
-                print("Criado osquestreis.json (modo DEMO offline) e workspace/.")
+                print("Criado eva-orch.json (modo DEMO offline) e workspace/.")
             elif a.free:
                 build_free_profile_config().to_file(destino)
-                print("Criado osquestreis.json (perfil pessoal GRATUITO: 3 provedores + 1 local) e workspace/.")
+                print("Criado eva-orch.json (perfil pessoal GRATUITO: 3 provedores + 1 local) e workspace/.")
             else:
                 shutil.copy(Path(__file__).with_name("default_config.json"), destino)
-                print("Criado osquestreis.json (3 provedores + 1 local) e workspace/.")
+                print("Criado eva-orch.json (3 provedores + 1 local) e workspace/.")
             Path("workspace").mkdir(exist_ok=True)
             print("Próximos comandos:")
-            print("  osquestreis providers status")
-            print('  osquestreis run "seu objetivo" --dry-run')
-            print("  osquestreis dashboard")
+            print("  eva-orch providers status")
+            print('  eva-orch run "seu objetivo" --dry-run')
+            print("  eva-orch dashboard")
         return 0
 
     try:
@@ -191,7 +191,7 @@ def main(argv: Optional[List[str]] = None) -> int:
             assert orq.quota_tracker is not None and orq.scheduler is not None
             if a.action == "set":
                 if not a.provider or a.tokens is None:
-                    raise OsquestreisError("Use --provider <nome> e --tokens <limite>.")
+                    raise EvaOrchError("Use --provider <nome> e --tokens <limite>.")
                 orq.quota_tracker.update_window_limit(
                     a.provider, a.window, token_limit=a.tokens, confidence=ConfidenceLevel.MANUAL
                 )
@@ -226,7 +226,7 @@ def main(argv: Optional[List[str]] = None) -> int:
             orq = _load_orchestrator(a.config, demo=a.demo, verbose=False)
             run = orq.state_store.get_run(a.run_id)
             if not run:
-                raise OsquestreisError(f"Execução não encontrada: {a.run_id}")
+                raise EvaOrchError(f"Execução não encontrada: {a.run_id}")
             costs = orq.quota_tracker.get_cost_breakdown() if orq.quota_tracker else None
             content = (
                 render_report_html(run, cost_breakdown=costs)
@@ -251,7 +251,7 @@ def main(argv: Optional[List[str]] = None) -> int:
 
             orq = _load_orchestrator(a.config, demo=a.demo, verbose=False)
             app = create_dashboard_app(orq, token=a.token)
-            print(f"Painel osquestreis em http://{a.host}:{a.port}/ (token configurado)")
+            print(f"Painel eva-orch em http://{a.host}:{a.port}/ (token configurado)")
             uvicorn.run(app, host=a.host, port=a.port, log_level="warning")
             return 0
 
@@ -260,7 +260,7 @@ def main(argv: Optional[List[str]] = None) -> int:
 
             orq = _load_orchestrator(a.config, demo=a.demo, verbose=False)
             assert orq.scheduler is not None
-            print("=== osquestreis doctor ===")
+            print("=== eva-orch doctor ===")
             print(f"Relógio UTC: {datetime.now(timezone.utc).isoformat()}")
             ws = Path(orq.config.workspace)
             ws.mkdir(parents=True, exist_ok=True)
@@ -311,7 +311,7 @@ def main(argv: Optional[List[str]] = None) -> int:
                 print(f"Log completo: {r['arquivo_log']}")
             return 0
 
-    except (OsquestreisError, FileNotFoundError, ValueError) as e:
+    except (EvaOrchError, FileNotFoundError, ValueError) as e:
         print(f"Erro: {e}", file=sys.stderr)
         return 1
     return 0

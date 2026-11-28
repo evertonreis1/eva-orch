@@ -1,4 +1,4 @@
-const TOKEN = window.__OSQUESTREIS_TOKEN__ || "";
+const TOKEN = window.__EVA_ORCH_TOKEN__ || "";
 let STATE = null;
 let EVENTS = [];
 

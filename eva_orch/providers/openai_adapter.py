@@ -204,7 +204,7 @@ class OpenAIAdapter:
             except ImportError as exc:
                 raise ProviderError(
                     self.name,
-                    "SDK da OpenAI não instalado. Instale com: pip install 'osquestreis[openai]'",
+                    "SDK da OpenAI não instalado. Instale com: pip install 'eva-orch[openai]'",
                 ) from exc
             api_key = self.config.resolve_api_key()
             if not api_key:

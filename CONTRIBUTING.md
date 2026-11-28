@@ -1,4 +1,4 @@
-# Contribuindo com o osquestreis
+# Contribuindo com o eva-orch
 
 Obrigado pelo interesse em contribuir! Este projeto é open source sob a licença [MIT](LICENSE).
 
@@ -16,9 +16,9 @@ pytest
 Antes de abrir um Pull Request, garanta que tudo passe localmente:
 
 ```bash
-ruff check osquestreis tests
-mypy osquestreis
-pytest --cov=osquestreis
+ruff check eva_orch tests
+mypy eva_orch
+pytest --cov=eva_orch
 ```
 
 ## Regras de conformidade

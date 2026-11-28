@@ -23,7 +23,7 @@ class PluginManager:
         for fn in self._hooks.get(event, []):
             fn(payload)
 
-    def discover_entry_points(self, group: str = "osquestreis.plugins") -> List[str]:
+    def discover_entry_points(self, group: str = "eva_orch.plugins") -> List[str]:
         loaded: List[str] = []
         try:
             eps = metadata.entry_points()

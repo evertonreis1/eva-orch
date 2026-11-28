@@ -123,7 +123,7 @@ class GeminiAdapter:
             except ImportError as exc:
                 raise ProviderError(
                     self.name,
-                    "SDK google-genai não instalado. Instale com: pip install 'osquestreis[gemini]'",
+                    "SDK google-genai não instalado. Instale com: pip install 'eva-orch[gemini]'",
                 ) from exc
             api_key = self.config.resolve_api_key()
             if not api_key:

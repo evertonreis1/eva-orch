@@ -3,8 +3,8 @@ from __future__ import annotations
 
 import json
 
-from osquestreis.cli import main
-from osquestreis.plugins import PluginManager
+from eva_orch.cli import main
+from eva_orch.plugins import PluginManager
 
 
 def test_cli_full_offline_demo_flow(tmp_path, monkeypatch, capsys):
@@ -12,7 +12,7 @@ def test_cli_full_offline_demo_flow(tmp_path, monkeypatch, capsys):
 
     # 1) init --demo
     assert main(["init", "--demo"]) == 0
-    assert (tmp_path / "osquestreis.json").exists()
+    assert (tmp_path / "eva-orch.json").exists()
     assert (tmp_path / "workspace").is_dir()
 
     # 2) providers status & test

@@ -1,6 +1,6 @@
 # eva-orch
 
-Orquestrador de agentes de IA multi-provedor em Python (pacote `osquestreis`). Planeja objetivos em grafos de tarefas paralelas (DAG), delega cada etapa a agentes especializados, rastreia uso e cotas por janela em SQLite, alterna dinamicamente entre provedores oficiais e modelos locais com failover transparente, e expõe o estado operacional em um painel web local em tempo real.
+Orquestrador de agentes de IA multi-provedor em Python (pacote `eva-orch`). Planeja objetivos em grafos de tarefas paralelas (DAG), delega cada etapa a agentes especializados, rastreia uso e cotas por janela em SQLite, alterna dinamicamente entre provedores oficiais e modelos locais com failover transparente, e expõe o estado operacional em um painel web local em tempo real.
 
 ## Arquitetura
 
@@ -51,26 +51,26 @@ pip install -e ".[dev]"           # pytest, pytest-cov, mypy, ruff
 ## Início rápido (demo offline, sem chaves)
 
 ```bash
-osquestreis init --demo
-osquestreis run "Crie uma API REST de tarefas e documente" --dry-run
-osquestreis run "Crie uma API REST de tarefas e documente"
-osquestreis dashboard --demo
+eva-orch init --demo
+eva-orch run "Crie uma API REST de tarefas e documente" --dry-run
+eva-orch run "Crie uma API REST de tarefas e documente"
+eva-orch dashboard --demo
 ```
 
 ## Perfil gratuito (3 provedores gratuitos + modelo local)
 
 ```bash
-osquestreis init --free
-osquestreis doctor
-osquestreis run "Implemente e documente um utilitario CLI" --free-only
+eva-orch init --free
+eva-orch doctor
+eva-orch run "Implemente e documente um utilitario CLI" --free-only
 ```
 
-Defina suas chaves apenas por variáveis de ambiente (por exemplo, `GEMINI_API_KEY`, `GROQ_API_KEY`, `OPENROUTER_API_KEY`, `ANTHROPIC_API_KEY`, `OPENAI_API_KEY`) ou keyring do sistema. Revise `osquestreis.json` antes de rodar em produção: preços e limites iniciais vêm marcados como `verified: false` (placeholders) para conferência na documentação oficial de cada provedor.
+Defina suas chaves apenas por variáveis de ambiente (por exemplo, `GEMINI_API_KEY`, `GROQ_API_KEY`, `OPENROUTER_API_KEY`, `ANTHROPIC_API_KEY`, `OPENAI_API_KEY`) ou keyring do sistema. Revise `eva-orch.json` antes de rodar em produção: preços e limites iniciais vêm marcados como `verified: false` (placeholders) para conferência na documentação oficial de cada provedor.
 
 ## Uso como biblioteca
 
 ```python
-from osquestreis import Agent, Orchestrator, ProviderScheduler, QuotaTracker, make_fake_provider
+from eva_orch import Agent, Orchestrator, ProviderScheduler, QuotaTracker, make_fake_provider
 
 p_gemini = make_fake_provider("gemini", "gemini-2.5-flash", tier="A", camada="gratuita")
 p_openai = make_fake_provider("openai", "gpt-4.1-mini", tier="B", camada="gratuita")
@@ -91,17 +91,17 @@ print(resultado["final"])
 
 | Comando | Descrição |
 |---|---|
-| `osquestreis init [--demo \| --free]` | Cria `osquestreis.json` e `workspace/` |
-| `osquestreis doctor` | Verifica chaves, saúde dos provedores, relógio UTC e permissões |
-| `osquestreis providers [status \| test]` | Lista estado, cotas e testa conectividade dos provedores |
-| `osquestreis quota [show \| set]` | Exibe ou ajusta limites manuais de cota por janela |
-| `osquestreis agents` | Lista os agentes configurados, tiers e ferramentas |
-| `osquestreis plan "<objetivo>"` | Gera o DAG e simula consumo nas cotas (modo sombra) |
-| `osquestreis run "<objetivo>"` | Executa com `--strategy`, `--free-only`, `--budget`, `--dry-run`, `--auto-resume`, `--dashboard` |
-| `osquestreis resume <run_id>` | Retoma uma execução pausada a partir do último checkpoint |
-| `osquestreis runs` | Lista execuções registradas em SQLite |
-| `osquestreis report <run_id>` | Exporta relatório da execução em Markdown ou HTML |
-| `osquestreis dashboard` | Sobe o painel web local em `http://127.0.0.1:8765` |
+| `eva-orch init [--demo \| --free]` | Cria `eva-orch.json` e `workspace/` |
+| `eva-orch doctor` | Verifica chaves, saúde dos provedores, relógio UTC e permissões |
+| `eva-orch providers [status \| test]` | Lista estado, cotas e testa conectividade dos provedores |
+| `eva-orch quota [show \| set]` | Exibe ou ajusta limites manuais de cota por janela |
+| `eva-orch agents` | Lista os agentes configurados, tiers e ferramentas |
+| `eva-orch plan "<objetivo>"` | Gera o DAG e simula consumo nas cotas (modo sombra) |
+| `eva-orch run "<objetivo>"` | Executa com `--strategy`, `--free-only`, `--budget`, `--dry-run`, `--auto-resume`, `--dashboard` |
+| `eva-orch resume <run_id>` | Retoma uma execução pausada a partir do último checkpoint |
+| `eva-orch runs` | Lista execuções registradas em SQLite |
+| `eva-orch report <run_id>` | Exporta relatório da execução em Markdown ou HTML |
+| `eva-orch dashboard` | Sobe o painel web local em `http://127.0.0.1:8765` |
 
 ## Conformidade e limites conhecidos
 
@@ -113,9 +113,9 @@ print(resultado["final"])
 ## Desenvolvimento e testes
 
 ```bash
-ruff check osquestreis tests
-mypy osquestreis
-pytest --cov=osquestreis --cov-report=term-missing
+ruff check eva_orch tests
+mypy eva_orch
+pytest --cov=eva_orch --cov-report=term-missing
 ```
 
 ## Licença

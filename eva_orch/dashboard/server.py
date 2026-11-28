@@ -65,7 +65,7 @@ def create_dashboard_app(
     api_token = token if token is not None else (orchestrator.config.dashboard.token or secrets.token_urlsafe(18))
     static_dir = Path(__file__).with_name("static")
 
-    app = FastAPI(title="osquestreis dashboard", version="0.3.0")
+    app = FastAPI(title="eva-orch dashboard", version="0.3.0")
     app.state.token = api_token
     app.state.orchestrator = orchestrator
 
@@ -101,14 +101,14 @@ def create_dashboard_app(
     async def index() -> str:
         html_path = static_dir / "index.html"
         if not html_path.exists():
-            return "<h1>osquestreis dashboard</h1>"
+            return "<h1>eva-orch dashboard</h1>"
         content = html_path.read_text(encoding="utf-8")
         # Injeta token localmente (servidor escuta apenas 127.0.0.1 por padrão)
-        return content.replace("__OSQUESTREIS_TOKEN__", api_token)
+        return content.replace("__EVA_ORCH_TOKEN__", api_token)
 
     @app.get("/api/health")
     async def api_health() -> Dict[str, Any]:
-        return {"ok": True, "service": "osquestreis-dashboard"}
+        return {"ok": True, "service": "eva-orch-dashboard"}
 
     @app.get("/api/overview", dependencies=[Depends(verify_auth)])
     async def api_overview() -> Dict[str, Any]:

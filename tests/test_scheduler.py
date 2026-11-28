@@ -5,12 +5,12 @@ from datetime import datetime, timezone
 
 import pytest
 
-from osquestreis.config import QuotaWindowConfig, SchedulerConfig, TimeRotationSlot
-from osquestreis.errors import QualityDegradationError
-from osquestreis.providers.fake import FakeScriptStep, make_fake_provider
-from osquestreis.quota import FakeClock, QuotaTracker
-from osquestreis.scheduler import CircuitState, ProviderScheduler
-from osquestreis.types import (
+from eva_orch.config import QuotaWindowConfig, SchedulerConfig, TimeRotationSlot
+from eva_orch.errors import QualityDegradationError
+from eva_orch.providers.fake import FakeScriptStep, make_fake_provider
+from eva_orch.quota import FakeClock, QuotaTracker
+from eva_orch.scheduler import CircuitState, ProviderScheduler
+from eva_orch.types import (
     CompletionRequest,
     ConfidenceLevel,
     DataSensitivity,

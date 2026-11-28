@@ -7,24 +7,24 @@ import json
 import pytest
 from fastapi.testclient import TestClient
 
-from osquestreis.agent import Agent
-from osquestreis.cli import main
-from osquestreis.config import (
+from eva_orch.agent import Agent
+from eva_orch.cli import main
+from eva_orch.config import (
+    EvaOrchConfig,
     FreeModeConfig,
-    OsquestreisConfig,
     ProviderConfig,
     QuotaWindowConfig,
     SchedulerConfig,
 )
-from osquestreis.dashboard import create_dashboard_app
-from osquestreis.defaults import build_demo_config, build_free_profile_config
-from osquestreis.errors import NoAvailableProviderError
-from osquestreis.memory import StateStore
-from osquestreis.orchestrator import Orchestrator
-from osquestreis.providers.fake import FakeScriptStep, make_fake_provider
-from osquestreis.quota import QuotaTracker
-from osquestreis.scheduler import ProviderScheduler
-from osquestreis.types import (
+from eva_orch.dashboard import create_dashboard_app
+from eva_orch.defaults import build_demo_config, build_free_profile_config
+from eva_orch.errors import NoAvailableProviderError
+from eva_orch.memory import StateStore
+from eva_orch.orchestrator import Orchestrator
+from eva_orch.providers.fake import FakeScriptStep, make_fake_provider
+from eva_orch.quota import QuotaTracker
+from eva_orch.scheduler import ProviderScheduler
+from eva_orch.types import (
     CompletionRequest,
     DataSensitivity,
     Message,
@@ -35,7 +35,7 @@ from osquestreis.types import (
 
 def test_duplicate_provider_keys_refused_unless_opt_in():
     with pytest.raises(ValueError, match="permite_varias_chaves=false"):
-        OsquestreisConfig(
+        EvaOrchConfig(
             providers=[
                 ProviderConfig(name="anth_1", type="anthropic", api_key_env="KEY_1"),
                 ProviderConfig(name="anth_2", type="anthropic", api_key_env="KEY_2"),
@@ -43,7 +43,7 @@ def test_duplicate_provider_keys_refused_unless_opt_in():
         )
 
     # Com opt-in explícito em ambas, é aceito
-    cfg_ok = OsquestreisConfig(
+    cfg_ok = EvaOrchConfig(
         providers=[
             ProviderConfig(name="anth_1", type="anthropic", api_key_env="KEY_1", permite_varias_chaves=True),
             ProviderConfig(name="anth_2", type="anthropic", api_key_env="KEY_2", permite_varias_chaves=True),
@@ -236,7 +236,7 @@ async def test_crash_recovery_resumes_from_disk_checkpoint_without_rerunning_don
 def test_dashboard_host_header_free_tab_and_cli_doctor_free_profile(tmp_path, monkeypatch, capsys):
     cfg = build_demo_config()
     cfg.workspace = str(tmp_path / "ws")
-    cfg.state_dir = str(tmp_path / ".osquestreis")
+    cfg.state_dir = str(tmp_path / ".eva-orch")
     orq = Orchestrator.from_model_config(cfg, verbose=False)
     app = create_dashboard_app(orq, token="tok123")
     client = TestClient(app)
@@ -268,5 +268,5 @@ def test_dashboard_host_header_free_tab_and_cli_doctor_free_profile(tmp_path, mo
     monkeypatch.chdir(tmp_path)
     assert main(["init", "--free", "--force"]) == 0
     assert main(["doctor", "--demo"]) == 0
-    assert "osquestreis doctor" in capsys.readouterr().out
+    assert "eva-orch doctor" in capsys.readouterr().out
     assert main(["run", "Teste gratuito", "--demo", "--free-only", "--quiet"]) == 0

@@ -1,15 +1,15 @@
-"""osquestreis: orquestrador multi-provedor de agentes de IA com rastreamento de cotas e painel web."""
+"""eva-orch: orquestrador multi-provedor de agentes de IA com rastreamento de cotas e painel web."""
 from .agent import Agent, AgentRunResult
-from .config import FreeModeConfig, OsquestreisConfig, ProviderConfig, QuotaWindowConfig, SchedulerConfig
+from .config import EvaOrchConfig, FreeModeConfig, ProviderConfig, QuotaWindowConfig, SchedulerConfig
 from .defaults import build_default_config, build_demo_config, build_free_profile_config, default_agents_config
 from .errors import (
     ApprovalDeniedError,
     AuthError,
     BudgetExceededError,
     ContentBlockedError,
+    EvaOrchError,
     InvalidRequestError,
     NoAvailableProviderError,
-    OsquestreisError,
     OverloadedError,
     ProviderError,
     ProviderTimeoutError,
@@ -55,7 +55,7 @@ __all__ = [
     "builtin_tools",
     "mcp_tool_adapter",
     "FreeModeConfig",
-    "OsquestreisConfig",
+    "EvaOrchConfig",
     "ProviderConfig",
     "QuotaWindowConfig",
     "SchedulerConfig",
@@ -90,7 +90,7 @@ __all__ = [
     "Role",
     "TaskRequirements",
     "TokenUsage",
-    "OsquestreisError",
+    "EvaOrchError",
     "ProviderError",
     "RateLimitedError",
     "QuotaExhaustedError",

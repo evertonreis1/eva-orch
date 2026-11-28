@@ -175,10 +175,10 @@ class BudgetConfig(BaseModel):
     max_replan_attempts: int = 1
 
 
-class OsquestreisConfig(BaseModel):
+class EvaOrchConfig(BaseModel):
     model: Optional[str] = None
     workspace: str = "workspace"
-    state_dir: str = ".osquestreis"
+    state_dir: str = ".eva-orch"
     max_parallel: int = 4
     max_review_rounds: int = 2
     tools_module: Optional[str] = None
@@ -218,7 +218,7 @@ class OsquestreisConfig(BaseModel):
         return v
 
     @classmethod
-    def from_file(cls, path: str | Path) -> "OsquestreisConfig":
+    def from_file(cls, path: str | Path) -> "EvaOrchConfig":
         raw = json.loads(Path(path).read_text(encoding="utf-8"))
         return cls.model_validate(raw)
 

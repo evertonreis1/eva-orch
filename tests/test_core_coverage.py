@@ -5,15 +5,15 @@ from datetime import datetime, timezone
 
 import pytest
 
-from osquestreis.config import QuotaWindowConfig, SchedulerConfig
-from osquestreis.defaults import build_demo_config
-from osquestreis.events import EventBus
-from osquestreis.memory import StateStore
-from osquestreis.orchestrator import Orchestrator
-from osquestreis.providers.fake import FakeScriptStep, make_fake_provider
-from osquestreis.quota import FakeClock, QuotaTracker, compute_window_bounds
-from osquestreis.scheduler import CircuitState, ProviderScheduler, register_strategy
-from osquestreis.types import (
+from eva_orch.config import QuotaWindowConfig, SchedulerConfig
+from eva_orch.defaults import build_demo_config
+from eva_orch.events import EventBus
+from eva_orch.memory import StateStore
+from eva_orch.orchestrator import Orchestrator
+from eva_orch.providers.fake import FakeScriptStep, make_fake_provider
+from eva_orch.quota import FakeClock, QuotaTracker, compute_window_bounds
+from eva_orch.scheduler import CircuitState, ProviderScheduler, register_strategy
+from eva_orch.types import (
     CandidateScore,
     CompletionRequest,
     Message,
@@ -109,7 +109,7 @@ async def test_event_bus_and_state_store_memory():
 async def test_orchestrator_route_and_pipeline_multiprovider(tmp_path):
     cfg = build_demo_config()
     cfg.workspace = str(tmp_path / "ws")
-    cfg.state_dir = str(tmp_path / ".osquestreis")
+    cfg.state_dir = str(tmp_path / ".eva-orch")
     orq = Orchestrator.from_model_config(cfg, verbose=False)
 
     r_route = await orq.arun("Corrigir bug simples", mode="route")

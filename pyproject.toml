@@ -3,7 +3,7 @@ requires = ["setuptools>=61"]
 build-backend = "setuptools.build_meta"
 
 [project]
-name = "osquestreis"
+name = "eva-orch"
 version = "0.3.0"
 description = "Orquestrador multi-provedor de agentes de IA com rastreamento de cotas, rodízio inteligente e painel web em tempo real."
 readme = "README.md"
@@ -44,13 +44,13 @@ all = [
 ]
 
 [project.scripts]
-osquestreis = "osquestreis.cli:main"
+eva-orch = "eva_orch.cli:main"
 
 [tool.setuptools.packages.find]
-include = ["osquestreis*"]
+include = ["eva_orch*"]
 
 [tool.setuptools.package-data]
-osquestreis = ["default_config.json", "dashboard/static/*"]
+eva_orch = ["default_config.json", "dashboard/static/*"]
 
 [tool.pytest.ini_options]
 asyncio_mode = "auto"
@@ -62,7 +62,7 @@ python_version = "3.10"
 warn_return_any = false
 warn_unused_ignores = true
 ignore_missing_imports = true
-files = ["osquestreis"]
+files = ["eva_orch"]
 
 [tool.ruff]
 line-length = 120

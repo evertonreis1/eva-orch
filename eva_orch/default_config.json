@@ -1,7 +1,7 @@
 {
   "_aviso_conformidade": "Preços, limites e nomes de modelos abaixo são PLACEHOLDERS (verified=false). Confira a documentação oficial de cada provedor e use apenas chaves próprias via variáveis de ambiente.",
   "workspace": "workspace",
-  "state_dir": ".osquestreis",
+  "state_dir": ".eva-orch",
   "max_parallel": 4,
   "max_review_rounds": 2,
   "providers": [

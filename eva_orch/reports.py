@@ -60,7 +60,7 @@ def render_report_html(
 ) -> str:
     md = render_report_markdown(run, cost_breakdown=cost_breakdown, timeline=timeline, alerts=alerts)
     escaped = html.escape(md)
-    title = html.escape(f"Relatório osquestreis — {run.get('run_id', '')}")
+    title = html.escape(f"Relatório eva-orch — {run.get('run_id', '')}")
     return (
         "<!doctype html><html lang='pt-BR'><head><meta charset='utf-8'>"
         f"<title>{title}</title>"

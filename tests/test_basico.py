@@ -5,7 +5,7 @@ from types import SimpleNamespace as NS
 
 import pytest
 
-from osquestreis import Agent, Orchestrator, OsquestreisError, builtin_tools, tool
+from eva_orch import Agent, EvaOrchError, Orchestrator, builtin_tools, tool
 
 
 def texto(t):
@@ -66,7 +66,7 @@ def test_plano_com_paralelismo_e_dependencia():
 
 def test_agente_inexistente_no_plano():
     plano = [{"id": "s1", "agente": "fantasma", "tarefa": "x"}]
-    with pytest.raises(OsquestreisError):
+    with pytest.raises(EvaOrchError):
         orq(ClienteFalso(plano)).run("objetivo")
 
 
@@ -75,7 +75,7 @@ def test_dependencia_circular():
         {"id": "s1", "agente": "a", "tarefa": "x", "depends_on": ["s2"]},
         {"id": "s2", "agente": "a", "tarefa": "y", "depends_on": ["s1"]},
     ]
-    with pytest.raises(OsquestreisError):
+    with pytest.raises(EvaOrchError):
         orq(ClienteFalso(plano)).run("objetivo")
 
 
@@ -137,5 +137,5 @@ def test_from_config_e_ferramenta_desconhecida(tmp_path):
     assert "x" in o.agents
     cfg["agents"][0]["tools"] = ["nao_existe"]
     (tmp_path / "c.json").write_text(json.dumps(cfg))
-    with pytest.raises(OsquestreisError):
+    with pytest.raises(EvaOrchError):
         Orchestrator.from_config("c.json")

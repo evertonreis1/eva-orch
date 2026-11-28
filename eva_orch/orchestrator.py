@@ -13,11 +13,11 @@ from pathlib import Path
 from typing import Any, Awaitable, Callable, Coroutine, Dict, List, Optional, Tuple
 
 from .agent import Agent
-from .config import OsquestreisConfig
+from .config import EvaOrchConfig
 from .errors import (
     BudgetExceededError,
+    EvaOrchError,
     NoAvailableProviderError,
-    OsquestreisError,
 )
 from .events import EventBus
 from .memory import StateStore
@@ -78,13 +78,13 @@ class Orchestrator:
         quota_tracker: Optional[QuotaTracker] = None,
         state_store: Optional[StateStore] = None,
         event_bus: Optional[EventBus] = None,
-        config: Optional[OsquestreisConfig] = None,
+        config: Optional[EvaOrchConfig] = None,
         approval_callback: Optional[ApprovalCallback] = None,
         clock: Optional[Clock] = None,
         sleep_fn: Optional[Callable[[float], Awaitable[None]]] = None,
     ) -> None:
         if not agents:
-            raise OsquestreisError("Informe ao menos um agente.")
+            raise EvaOrchError("Informe ao menos um agente.")
         self.agents: Dict[str, Agent] = {a.name: a for a in agents}
         self._client = client
         self.model = model
@@ -92,7 +92,7 @@ class Orchestrator:
         self.max_parallel = max_parallel
         self.max_review_rounds = max_review_rounds
         self.verbose = verbose
-        self.config = config or OsquestreisConfig(workspace=workspace, max_parallel=max_parallel, max_review_rounds=max_review_rounds)
+        self.config = config or EvaOrchConfig(workspace=workspace, max_parallel=max_parallel, max_review_rounds=max_review_rounds)
         self.clock: Clock = clock or (scheduler.clock if scheduler else SystemClock())
         self._sleep = sleep_fn or asyncio.sleep
         self.scheduler = scheduler
@@ -117,7 +117,7 @@ class Orchestrator:
             try:
                 import anthropic
             except ImportError as e:
-                raise OsquestreisError("Instale o SDK: pip install 'osquestreis[anthropic]'") from e
+                raise EvaOrchError("Instale o SDK: pip install 'eva-orch[anthropic]'") from e
             self._client = anthropic.Anthropic()
         return self._client
 
@@ -127,7 +127,7 @@ class Orchestrator:
             self.log.append({"t": round(time.time(), 2), "evento": evento, **clean})
             if self.verbose:
                 print(
-                    f"[osquestreis] {evento}: " + " | ".join(f"{k}={str(v)[:90]}" for k, v in clean.items()),
+                    f"[eva-orch] {evento}: " + " | ".join(f"{k}={str(v)[:90]}" for k, v in clean.items()),
                     file=sys.stderr,
                 )
         self.event_bus.emit(evento, **clean)
@@ -177,20 +177,20 @@ class Orchestrator:
     # ---------- validação de DAG (inclui detecção de ciclos) ----------
     def _validar(self, steps: List[Step]) -> None:
         if not steps:
-            raise OsquestreisError("Plano vazio.")
+            raise EvaOrchError("Plano vazio.")
         if len(steps) > self.config.budget.max_steps:
             raise BudgetExceededError(
                 f"Plano possui {len(steps)} passos, acima do limite ({self.config.budget.max_steps})."
             )
         ids = [s.id for s in steps]
         if len(set(ids)) != len(ids):
-            raise OsquestreisError("IDs de passos duplicados.")
+            raise EvaOrchError("IDs de passos duplicados.")
         for s in steps:
             if s.agent not in self.agents:
-                raise OsquestreisError(f"Agente inexistente no plano: {s.agent}")
+                raise EvaOrchError(f"Agente inexistente no plano: {s.agent}")
             for d in s.depends_on:
                 if d not in ids:
-                    raise OsquestreisError(f"Dependência inexistente: {d}")
+                    raise EvaOrchError(f"Dependência inexistente: {d}")
 
         # Detecção de ciclo via ordenação topológica (Kahn)
         indegree = {s.id: len(s.depends_on) for s in steps}
@@ -208,7 +208,7 @@ class Orchestrator:
                 if indegree[nxt] == 0:
                     queue.append(nxt)
         if visited != len(steps):
-            raise OsquestreisError("Dependência circular detectada no plano (DAG inválido).")
+            raise EvaOrchError("Dependência circular detectada no plano (DAG inválido).")
 
     def _plan_prompt(self, objetivo: str) -> str:
         return (
@@ -247,10 +247,10 @@ class Orchestrator:
         for _ in range(2):
             try:
                 return self._parse_steps(self._llm("Você é o planejador de um time de agentes de IA.", prompt))
-            except (ValueError, KeyError, TypeError, OsquestreisError) as e:
+            except (ValueError, KeyError, TypeError, EvaOrchError) as e:
                 ultimo_erro = e
                 prompt += f"\n\nSua resposta anterior era inválida ({e}). Corrija."
-        raise OsquestreisError(f"Não consegui gerar um plano válido: {ultimo_erro}")
+        raise EvaOrchError(f"Não consegui gerar um plano válido: {ultimo_erro}")
 
     async def aplan(self, objetivo: str) -> List[Step]:
         prompt = self._plan_prompt(objetivo)
@@ -264,10 +264,10 @@ class Orchestrator:
                     agent_name="planejador",
                 )
                 return self._parse_steps(txt)
-            except (ValueError, KeyError, TypeError, OsquestreisError) as e:
+            except (ValueError, KeyError, TypeError, EvaOrchError) as e:
                 ultimo_erro = e
                 prompt += f"\n\nSua resposta anterior era inválida ({e}). Corrija."
-        raise OsquestreisError(f"Não consegui gerar um plano válido: {ultimo_erro}")
+        raise EvaOrchError(f"Não consegui gerar um plano válido: {ultimo_erro}")
 
     def simulate_plan(self, steps: List[Step]) -> Dict[str, Any]:
         """Executa modo sombra (dry-run) para estimar consumo por provedor antes de rodar."""
@@ -338,7 +338,7 @@ class Orchestrator:
         while pendentes:
             ondas = [s for s in pendentes.values() if all(d in prontos for d in s.depends_on)]
             if not ondas:
-                raise OsquestreisError("Dependência circular no plano.")
+                raise EvaOrchError("Dependência circular no plano.")
             with ThreadPoolExecutor(max_workers=self.max_parallel) as ex:
                 saidas = list(ex.map(lambda s: self._executar_passo(s, objetivo, prontos), ondas))
             for s, out in zip(ondas, saidas):
@@ -552,7 +552,7 @@ class Orchestrator:
         r = extract_json(txt)
         nome = r.get("agente") if isinstance(r, dict) else None
         if nome not in self.agents:
-            raise OsquestreisError(f"Roteador escolheu agente inválido: {nome}")
+            raise EvaOrchError(f"Roteador escolheu agente inválido: {nome}")
         return nome
 
     def route(self, tarefa: str) -> str:
@@ -567,7 +567,7 @@ class Orchestrator:
         )
         nome = r.get("agente") if isinstance(r, dict) else None
         if nome not in self.agents:
-            raise OsquestreisError(f"Roteador escolheu agente inválido: {nome}")
+            raise EvaOrchError(f"Roteador escolheu agente inválido: {nome}")
         return nome
 
     # ---------- modos de execução ----------
@@ -594,7 +594,7 @@ class Orchestrator:
         if resume_existing and run_id:
             saved = self.state_store.get_run(run_id)
             if not saved:
-                raise OsquestreisError(f"Execução não encontrada para retomada: {run_id}")
+                raise EvaOrchError(f"Execução não encontrada para retomada: {run_id}")
             objetivo = saved["objetivo"]
             mode = saved["modo"]
             steps = [Step(**s) for s in saved["plano"]]
@@ -609,7 +609,7 @@ class Orchestrator:
                 steps = [Step("s1", await self.aroute(objetivo), objetivo)]
             elif mode == "pipeline":
                 if not pipeline:
-                    raise OsquestreisError("Informe pipeline=[agente1, agente2, ...].")
+                    raise EvaOrchError("Informe pipeline=[agente1, agente2, ...].")
                 steps = [
                     Step(f"s{i}", n, objetivo, [f"s{i-1}"] if i > 1 else [])
                     for i, n in enumerate(pipeline, 1)
@@ -618,7 +618,7 @@ class Orchestrator:
             elif mode == "plan":
                 steps = await self.aplan(objetivo)
             else:
-                raise OsquestreisError(f"Modo desconhecido: {mode}")
+                raise EvaOrchError(f"Modo desconhecido: {mode}")
 
             simulation = self.simulate_plan(steps)
             if dry_run:
@@ -658,7 +658,7 @@ class Orchestrator:
 
             ondas = [s for s in pendentes.values() if all(d in prontos for d in s.depends_on)]
             if not ondas:
-                raise OsquestreisError("Dependência circular ou dependência falhada bloqueou o plano.")
+                raise EvaOrchError("Dependência circular ou dependência falhada bloqueou o plano.")
 
             async def _run_one(s: Step) -> Tuple[Step, str]:
                 async with sem:
@@ -750,7 +750,7 @@ class Orchestrator:
             steps = [Step("s1", self.route(objetivo), objetivo)]
         elif mode == "pipeline":
             if not pipeline:
-                raise OsquestreisError("Informe pipeline=[agente1, agente2, ...].")
+                raise EvaOrchError("Informe pipeline=[agente1, agente2, ...].")
             steps = [
                 Step(f"s{i}", n, objetivo, [f"s{i-1}"] if i > 1 else [])
                 for i, n in enumerate(pipeline, 1)
@@ -759,7 +759,7 @@ class Orchestrator:
         elif mode == "plan":
             steps = self.plan(objetivo)
         else:
-            raise OsquestreisError(f"Modo desconhecido: {mode}")
+            raise EvaOrchError(f"Modo desconhecido: {mode}")
 
         self._emit("plano", passos=[f"{s.id}:{s.agent}" for s in steps])
         resultados = self.execute(steps, objetivo)
@@ -802,7 +802,7 @@ class Orchestrator:
     @classmethod
     def from_model_config(
         cls,
-        cfg: OsquestreisConfig,
+        cfg: EvaOrchConfig,
         *,
         providers: Optional[List[ProviderAdapter]] = None,
         clock: Optional[Clock] = None,
@@ -812,7 +812,7 @@ class Orchestrator:
     ) -> "Orchestrator":
         disponiveis: Dict[str, Tool] = builtin_tools(cfg.workspace, policies=cfg.policies)
         if cfg.tools_module:
-            spec = importlib.util.spec_from_file_location("osquestreis_user_tools", cfg.tools_module)
+            spec = importlib.util.spec_from_file_location("eva_orch_user_tools", cfg.tools_module)
             if spec and spec.loader:
                 mod = importlib.util.module_from_spec(spec)
                 spec.loader.exec_module(mod)
@@ -825,7 +825,7 @@ class Orchestrator:
             try:
                 tools = [disponiveis[n] for n in a.tools]
             except KeyError as e:
-                raise OsquestreisError(f"Ferramenta desconhecida no agente {a.name}: {e}") from e
+                raise EvaOrchError(f"Ferramenta desconhecida no agente {a.name}: {e}") from e
             agentes.append(
                 Agent(
                     name=a.name,
@@ -894,11 +894,11 @@ class Orchestrator:
         )
 
     @classmethod
-    def from_config(cls, caminho: str = "osquestreis.json", client: Any = None, **overrides: Any) -> "Orchestrator":
+    def from_config(cls, caminho: str = "eva-orch.json", client: Any = None, **overrides: Any) -> "Orchestrator":
         raw = json.loads(Path(caminho).read_text(encoding="utf-8"))
         # Se tem seção 'providers' e não foi passado um client legado, usa o motor multi-provedor
         if raw.get("providers") and client is None:
-            cfg = OsquestreisConfig.model_validate(raw)
+            cfg = EvaOrchConfig.model_validate(raw)
             if "workspace" in overrides:
                 cfg.workspace = overrides.pop("workspace")
             if "strategy" in overrides and overrides["strategy"]:
@@ -910,7 +910,7 @@ class Orchestrator:
         disponiveis: Dict[str, Tool] = builtin_tools(workspace)
         modulo = raw.get("tools_module")
         if modulo:
-            spec = importlib.util.spec_from_file_location("osquestreis_user_tools", modulo)
+            spec = importlib.util.spec_from_file_location("eva_orch_user_tools", modulo)
             if spec and spec.loader:
                 mod = importlib.util.module_from_spec(spec)
                 spec.loader.exec_module(mod)
@@ -923,7 +923,7 @@ class Orchestrator:
             try:
                 tools = [disponiveis[n] for n in a.get("tools", [])]
             except KeyError as e:
-                raise OsquestreisError("Ferramenta desconhecida no agente " + a["name"] + ": " + str(e)) from e
+                raise EvaOrchError("Ferramenta desconhecida no agente " + a["name"] + ": " + str(e)) from e
             agentes.append(
                 Agent(
                     name=a["name"],

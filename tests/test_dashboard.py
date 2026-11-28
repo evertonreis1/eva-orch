@@ -3,15 +3,15 @@ from __future__ import annotations
 
 from fastapi.testclient import TestClient
 
-from osquestreis.dashboard import create_dashboard_app
-from osquestreis.defaults import build_demo_config
-from osquestreis.orchestrator import Orchestrator
+from eva_orch.dashboard import create_dashboard_app
+from eva_orch.defaults import build_demo_config
+from eva_orch.orchestrator import Orchestrator
 
 
 def _make_client(tmp_path):
     cfg = build_demo_config()
     cfg.workspace = str(tmp_path / "ws")
-    cfg.state_dir = str(tmp_path / ".osquestreis")
+    cfg.state_dir = str(tmp_path / ".eva-orch")
     orq = Orchestrator.from_model_config(cfg, verbose=False)
     app = create_dashboard_app(orq, token="tok-teste-123")
     return TestClient(app), orq
@@ -28,7 +28,7 @@ def test_dashboard_auth_and_static_smoke(tmp_path):
         # Frontend HTML + static JS/CSS carregam
         html = client.get("/")
         assert html.status_code == 200
-        assert "osquestreis" in html.text
+        assert "eva-orch" in html.text
         assert "Linha do Tempo" in html.text
         assert client.get("/static/app.js").status_code == 200
         assert client.get("/static/styles.css").status_code == 200

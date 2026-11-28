@@ -1,5 +1,5 @@
 """Uso como biblioteca. Rode: ANTHROPIC_API_KEY=... python examples/minimo.py"""
-from osquestreis import Agent, Orchestrator, builtin_tools, tool
+from eva_orch import Agent, Orchestrator, builtin_tools, tool
 
 ferr = builtin_tools("workspace")
 
