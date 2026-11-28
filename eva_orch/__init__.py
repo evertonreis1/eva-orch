@@ -1,6 +1,6 @@
 """eva-orch: orquestrador multi-provedor de agentes de IA com rastreamento de cotas e painel web."""
 from .agent import Agent, AgentRunResult
-from .config import EvaOrchConfig, FreeModeConfig, ProviderConfig, QuotaWindowConfig, SchedulerConfig
+from .config import EvaOrchConfig, FreeModeConfig, MCPServerConfig, ProviderConfig, QuotaWindowConfig, SchedulerConfig
 from .defaults import build_default_config, build_demo_config, build_free_profile_config, default_agents_config
 from .errors import (
     ApprovalDeniedError,
@@ -18,6 +18,7 @@ from .errors import (
     RateLimitedError,
 )
 from .events import EventBus
+from .mcp_client import MCPClient
 from .memory import StateStore
 from .orchestrator import Orchestrator, Step
 from .plugins import PluginManager
@@ -29,7 +30,7 @@ from .providers import (
     make_fake_provider,
     register_provider,
 )
-from .quota import Clock, FakeClock, QuotaTracker, SystemClock
+from .quota import Clock, FakeClock, QuotaTracker, SystemClock, UsageReconciler
 from .scheduler import CircuitBreaker, CircuitState, ProviderScheduler, register_strategy
 from .tools import Tool, builtin_tools, mcp_tool_adapter, tool
 from .types import (
@@ -55,6 +56,9 @@ __all__ = [
     "builtin_tools",
     "mcp_tool_adapter",
     "FreeModeConfig",
+    "MCPServerConfig",
+    "MCPClient",
+    "UsageReconciler",
     "EvaOrchConfig",
     "ProviderConfig",
     "QuotaWindowConfig",
@@ -104,4 +108,4 @@ __all__ = [
     "BudgetExceededError",
     "ApprovalDeniedError",
 ]
-__version__ = "0.3.0"
+__version__ = "0.4.0"

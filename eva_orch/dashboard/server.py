@@ -295,6 +295,13 @@ def create_dashboard_app(
         orchestrator.event_bus.emit("config_updated", strategy=orchestrator.scheduler.config.strategy)
         return {"ok": True, "strategy": orchestrator.scheduler.config.strategy}
 
+    @app.post("/api/quota/reconcile", dependencies=[Depends(verify_auth)])
+    async def api_reconcile_quota() -> Dict[str, Any]:
+        if orchestrator.reconciler is None:
+            return {"ok": True, "reconciled": []}
+        recs = await orchestrator.reconciler.reconcile_once()
+        return {"ok": True, "reconciled": [r.model_dump(mode="json") for r in recs]}
+
     @app.get("/api/events/history", dependencies=[Depends(verify_auth)])
     async def api_events_history(event_type: Optional[str] = None, limit: int = 100) -> List[Dict[str, Any]]:
         return orchestrator.event_bus.history(event_type=event_type, limit=limit)

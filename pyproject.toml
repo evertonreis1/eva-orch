@@ -4,7 +4,7 @@ build-backend = "setuptools.build_meta"
 
 [project]
 name = "eva-orch"
-version = "0.3.0"
+version = "0.4.0"
 description = "Orquestrador multi-provedor de agentes de IA com rastreamento de cotas, rodízio inteligente e painel web em tempo real."
 readme = "README.md"
 license = { text = "MIT" }
@@ -42,6 +42,11 @@ all = [
     "google-genai>=1.0.0",
     "keyring>=25.0.0",
 ]
+
+[project.urls]
+Homepage = "https://github.com/evertonreis1/eva-orch"
+Repository = "https://github.com/evertonreis1/eva-orch"
+Issues = "https://github.com/evertonreis1/eva-orch/issues"
 
 [project.scripts]
 eva-orch = "eva_orch.cli:main"

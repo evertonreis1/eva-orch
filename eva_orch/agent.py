@@ -153,7 +153,23 @@ class Agent:
                     metadata={"agent": self.name, "task_id": task_id, "round": round_idx},
                 )
 
-            resp, dec = await scheduler.execute_with_failover(_build_req, reqs, task_id=task_id)
+            if event_bus is not None:
+                def _on_chunk(chunk: Any, prov_name: str, model_id: str) -> None:
+                    if chunk.text_delta:
+                        event_bus.emit(
+                            "token_delta",
+                            agent=self.name,
+                            task_id=task_id,
+                            provider=prov_name,
+                            model=model_id,
+                            delta=chunk.text_delta,
+                        )
+
+                resp, dec = await scheduler.stream_with_failover(
+                    _build_req, reqs, task_id=task_id, on_chunk=_on_chunk
+                )
+            else:
+                resp, dec = await scheduler.execute_with_failover(_build_req, reqs, task_id=task_id)
             decisions.append(dec)
             total_tokens += resp.usage.total_tokens
             if dec.chosen_provider and dec.chosen_provider not in providers_used:

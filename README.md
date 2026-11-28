@@ -26,15 +26,23 @@ flowchart TD
 ## Principais recursos
 
 - **Multi-provedor por APIs oficiais**: adaptadores para Anthropic, OpenAI, Google Gemini (SDKs opcionais), Ollama local e endpoints OpenAI-compatíveis, além de `FakeProvider` scriptável para testes offline.
-- **Rastreamento de cotas e reserva atômica**: janelas configuráveis (minuto, hora, dia, semana, mês ou personalizada), reserva de segurança, reserva atômica sob concorrência, alertas em 70/85/95% e reconciliação de desvios. Todo valor exibido carrega selo de confiança (`exato`, `da_api`, `estimado` ou `manual`).
+- **Rastreamento de cotas e reserva atômica**: janelas configuráveis (minuto, hora, dia, semana, mês ou personalizada), reserva de segurança, reserva atômica sob concorrência, alertas em 70/85/95% e reconciliação automática via APIs oficiais de uso/cobrança (`UsageReconciler`). Todo valor exibido carrega selo de confiança (`exato`, `da_api`, `estimado` ou `manual`).
 - **Agendamento e modo gratuito**: estratégias `aproveitar-cota`, `somente-gratuito`, `gratuito-depois-pago`, `rodizio-por-tempo`, `rodizio-ponderado`, `prioridade-com-fallback`, `menor-custo`, `melhor-qualidade` e `fixo`. Camada paga só é usada mediante confirmação explícita e orçamento pago positivo.
-- **Resiliência e retomada**: histórico neutro para troca de provedor no meio de laços de ferramentas, circuit breaker por provedor, checkpoints em SQLite por etapa, `resume` e `--auto-resume` após renovação de cota.
+- **Resiliência, streaming e retomada**: streaming real de tokens (`StreamChunk`) transmitido via SSE para o painel, histórico neutro para troca de provedor no meio de laços de ferramentas, circuit breaker por provedor, checkpoints em SQLite por etapa, `resume` e `--auto-resume` após renovação de cota.
+- **Ferramentas e MCP nativo**: decorator `@tool`, ferramentas de workspace confinadas e suporte a servidores MCP (`stdio` ou HTTP JSON-RPC) declarados diretamente em `mcp_servers` no `eva-orch.json`.
 - **Segurança e privacidade**: confinamento de workspace (bloqueio de path traversal e symlinks), execução Python isolada, controle humano-no-circuito, redação de segredos em logs/painel, verificação de `Host` no servidor local e bloqueio de provedores que treinam com dados (ou política desconhecida) para tarefas `interno` e `confidencial`.
-- **Painel web local**: FastAPI em `127.0.0.1` com token, atualizações SSE, visão geral por provedor, camada gratuita, agentes e explicabilidade de decisões, linha do tempo de rodízio, DAG de execução, custos, configuração com modo sombra e exportação de relatórios (Markdown/HTML).
+- **Painel web local**: FastAPI em `127.0.0.1` com token, streaming de tokens e eventos via SSE, visão geral por provedor, camada gratuita, agentes e explicabilidade de decisões, linha do tempo de rodízio, DAG de execução, custos, configuração com modo sombra e exportação de relatórios (Markdown/HTML).
 
 ## Instalação
 
 Requer Python 3.10+.
+
+```bash
+pip install eva-orch              # nucleo + Ollama + OpenAI-compat + painel web
+pip install "eva-orch[all]"       # todos os provedores oficiais + keyring
+```
+
+Ou a partir do código-fonte:
 
 ```bash
 git clone https://github.com/evertonreis1/eva-orch.git
@@ -118,6 +126,16 @@ mypy eva_orch
 pytest --cov=eva_orch --cov-report=term-missing
 ```
 
+## Contribuindo
+
+Contribuições são muito bem-vindas. Este projeto é open source e aberto a colaboração da comunidade — seja reportando bugs, sugerindo melhorias, criando novos adaptadores de provedores, estratégias de agendamento, integrações MCP, testes ou melhorias na documentação.
+
+Para contribuir:
+1. Abra uma issue descrevendo a ideia ou o problema, ou escolha uma issue existente.
+2. Faça um fork do repositório e crie uma branch para a sua mudança.
+3. Garanta que `ruff`, `mypy` e `pytest` passem 100% offline.
+4. Envie um Pull Request seguindo o guia em [CONTRIBUTING.md](CONTRIBUTING.md).
+
 ## Licença
 
-Distribuído sob a licença [MIT](LICENSE). Consulte [CONTRIBUTING.md](CONTRIBUTING.md) para contribuir.
+Distribuído sob a licença [MIT](LICENSE).

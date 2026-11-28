@@ -51,6 +51,8 @@ class ProviderConfig(BaseModel):
     priority: int = 10  # menor = mais prioritário em prioridade-com-fallback
     weight: float = Field(default=1.0, gt=0.0)
     timeout_seconds: float = 60.0
+    usage_endpoint: Optional[str] = None
+    usage_poll_interval_seconds: int = 300
     models: List[ModelConfig] = Field(default_factory=list)
     quota_windows: List[QuotaWindowConfig] = Field(default_factory=list)
     extra: Dict[str, Any] = Field(default_factory=dict)
@@ -166,6 +168,19 @@ class DashboardConfig(BaseModel):
     desktop_notifications: bool = False
 
 
+class MCPServerConfig(BaseModel):
+    """Declaração de um servidor MCP (stdio ou HTTP JSON-RPC) no eva-orch.json."""
+
+    name: str
+    transport: Literal["stdio", "http"] = "http"
+    url: Optional[str] = None
+    command: List[str] = Field(default_factory=list)
+    headers_env: Dict[str, str] = Field(default_factory=dict)
+    enabled: bool = True
+    dangerous: bool = False
+    timeout_seconds: float = 30.0
+
+
 class BudgetConfig(BaseModel):
     max_steps: int = 25
     max_calls: int = 100
@@ -185,6 +200,7 @@ class EvaOrchConfig(BaseModel):
     providers: List[ProviderConfig] = Field(default_factory=list)
     scheduler: SchedulerConfig = Field(default_factory=SchedulerConfig)
     free_mode: FreeModeConfig = Field(default_factory=FreeModeConfig)
+    mcp_servers: List[MCPServerConfig] = Field(default_factory=list)
     agents: List[AgentConfig] = Field(default_factory=list)
     policies: PoliciesConfig = Field(default_factory=PoliciesConfig)
     dashboard: DashboardConfig = Field(default_factory=DashboardConfig)

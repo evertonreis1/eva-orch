@@ -313,6 +313,15 @@ function connectSSE() {
   es.onmessage = (msg) => {
     try {
       const ev = JSON.parse(msg.data);
+      if (ev.type === "token_delta") {
+        const box = document.getElementById("live-stream");
+        if (box) {
+          if (box.textContent.startsWith("(aguardando")) box.textContent = "";
+          box.textContent += ev.delta;
+          box.scrollTop = box.scrollHeight;
+        }
+        return;
+      }
       if (ev.type && ev.type !== "connected") {
         EVENTS.push(ev);
         refresh();

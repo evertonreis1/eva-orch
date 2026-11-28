@@ -26,10 +26,13 @@ from ..types import (
     CandidateScore,
     CompletionRequest,
     CompletionResponse,
+    ContentBlock,
     DataSensitivity,
     ModelCapabilities,
     RoutingDecision,
+    StreamChunk,
     TaskRequirements,
+    TextBlock,
     TokenUsage,
 )
 from .circuit_breaker import CircuitBreaker, CircuitState
@@ -615,6 +618,105 @@ class ProviderScheduler:
 
         raise NoAvailableProviderError(
             f"Todos os candidatos falharam: {'; '.join(errors)}",
+            next_reset_at=self.quota_tracker.next_reset_at(),
+        )
+
+    async def stream_with_failover(
+        self,
+        request_builder: Callable[[str], CompletionRequest],
+        requirements: TaskRequirements,
+        *,
+        task_id: Optional[str] = None,
+        on_chunk: Optional[Callable[[StreamChunk, str, str], None]] = None,
+    ) -> Tuple[CompletionResponse, RoutingDecision]:
+        """Executa chamada em streaming emitindo cada StreamChunk em tempo real com failover."""
+        decision = self.select(requirements)
+        eligible_candidates = [c for c in decision.candidates if c.eligible]
+        errors: List[str] = []
+
+        for idx, cand in enumerate(eligible_candidates):
+            prov = self.providers[cand.provider]
+            cb = self._breakers[cand.provider]
+            if not cb.allow_request():
+                continue
+
+            reservation_id = self.quota_tracker.try_reserve(cand.provider, requirements.estimated_tokens)
+            if reservation_id is None:
+                errors.append(f"{cand.provider}: sem folga para reserva atômica")
+                continue
+
+            req = request_builder(cand.model)
+            text_parts: List[str] = []
+            blocks: List[ContentBlock] = []
+            finish_reason = "end_turn"
+            final_usage = TokenUsage()
+            try:
+                async with self._semaphores[cand.provider]:
+                    async for chunk in prov.stream(req):
+                        if chunk.text_delta:
+                            text_parts.append(chunk.text_delta)
+                        if chunk.tool_use is not None:
+                            blocks.append(chunk.tool_use)
+                        if chunk.finish_reason:
+                            finish_reason = chunk.finish_reason
+                        if chunk.usage is not None:
+                            final_usage = chunk.usage
+                        if on_chunk is not None:
+                            on_chunk(chunk, cand.provider, cand.model)
+
+                if text_parts:
+                    blocks.insert(0, TextBlock(text="".join(text_parts)))
+                cb.record_success()
+                self._weighted_counts[cand.provider] = self._weighted_counts.get(cand.provider, 0) + 1
+                self.quota_tracker.release_reservation(reservation_id)
+                self.quota_tracker.record_usage(
+                    cand.provider,
+                    cand.model,
+                    final_usage,
+                    agent=requirements.agent_name,
+                    task_id=task_id,
+                    success=True,
+                )
+                resp = CompletionResponse(
+                    content=blocks,
+                    stop_reason=finish_reason,
+                    usage=final_usage,
+                    model=cand.model,
+                    provider=cand.provider,
+                )
+                decision.chosen_provider = cand.provider
+                decision.chosen_model = cand.model
+                if idx > 0:
+                    decision.reason = f"failover stream para {cand.provider}/{cand.model} após: {'; '.join(errors)}"
+                self._record_decision(decision, task_id=task_id, failover=idx > 0)
+                return resp, decision
+
+            except QuotaExhaustedError as exc:
+                self.quota_tracker.release_reservation(reservation_id)
+                self.quota_tracker.mark_exhausted(cand.provider, exc.reset_at)
+                errors.append(f"{cand.provider}: cota esgotada")
+            except RateLimitedError as exc:
+                self.quota_tracker.release_reservation(reservation_id)
+                self.set_cooldown(cand.provider, exc.retry_after or 5.0)
+                errors.append(f"{cand.provider}: rate limit")
+            except (OverloadedError, ProviderTimeoutError) as exc:
+                self.quota_tracker.release_reservation(reservation_id)
+                cb.record_failure()
+                errors.append(f"{cand.provider}: {exc.raw_message}")
+            except AuthError:
+                self.quota_tracker.release_reservation(reservation_id)
+                cb.record_failure(force_open=True)
+                errors.append(f"{cand.provider}: auth error")
+            except (InvalidRequestError, ContentBlockedError):
+                self.quota_tracker.release_reservation(reservation_id)
+                raise
+            except ProviderError as exc:
+                self.quota_tracker.release_reservation(reservation_id)
+                cb.record_failure()
+                errors.append(f"{cand.provider}: {exc.raw_message}")
+
+        raise NoAvailableProviderError(
+            f"Todos os candidatos falharam no streaming: {'; '.join(errors)}",
             next_reset_at=self.quota_tracker.next_reset_at(),
         )
 

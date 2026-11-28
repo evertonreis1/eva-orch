@@ -20,9 +20,10 @@ from .errors import (
     NoAvailableProviderError,
 )
 from .events import EventBus
+from .mcp_client import MCPClient
 from .memory import StateStore
 from .providers import ProviderAdapter, create_provider
-from .quota import Clock, QuotaTracker, SystemClock
+from .quota import Clock, QuotaTracker, SystemClock, UsageReconciler
 from .scheduler import ProviderScheduler
 from .security.policies import ApprovalCallback, ApprovalGate
 from .security.redaction import redact_obj
@@ -102,6 +103,15 @@ class Orchestrator:
             clock=self.clock,
         )
         self.event_bus = event_bus or EventBus(clock=self.clock, redact=self.config.policies.redact_secrets)
+        self.reconciler: Optional[UsageReconciler] = (
+            UsageReconciler(
+                self.quota_tracker,
+                self.config.providers,
+                event_bus=self.event_bus,
+            )
+            if self.quota_tracker is not None
+            else None
+        )
         self.approval_gate = ApprovalGate(self.config.policies, callback=approval_callback)
 
         self._lock = threading.Lock()
@@ -808,9 +818,20 @@ class Orchestrator:
         clock: Optional[Clock] = None,
         sleep_fn: Optional[Callable[[float], Awaitable[None]]] = None,
         approval_callback: Optional[ApprovalCallback] = None,
+        extra_tools: Optional[Dict[str, Tool]] = None,
         verbose: bool = True,
     ) -> "Orchestrator":
         disponiveis: Dict[str, Tool] = builtin_tools(cfg.workspace, policies=cfg.policies)
+        if extra_tools:
+            disponiveis.update(extra_tools)
+        for mcp_cfg in cfg.mcp_servers:
+            if not mcp_cfg.enabled:
+                continue
+            try:
+                discovered = _run_coro_sync(MCPClient(mcp_cfg).discover_tools())
+                disponiveis.update(discovered)
+            except Exception:
+                pass
         if cfg.tools_module:
             spec = importlib.util.spec_from_file_location("eva_orch_user_tools", cfg.tools_module)
             if spec and spec.loader:
